@@ -201,6 +201,8 @@ function forgetBoard(id) { store.set('mt:recent', recentBoards().filter((x) => x
 
 function initHome() {
   show('home');
+  const flash = store.get('mt:flash', '');
+  if (flash) { store.del('mt:flash'); setTimeout(() => toast(flash, { error: true, ms: 7000 }), 300); }
   document.title = 'מילה טובה – כח גדול!';
   const list = recentBoards();
   if (list.length) {
@@ -437,6 +439,7 @@ function connect() {
       forgetBoard(board.id);
       document.body.classList.remove('kiosk');
       toast('הלוח הזה נמחק על ידי המנהל/ת', { error: true, ms: 5000 });
+      store.set('mt:flash', 'הלוח שהיה פתוח נמחק על ידי המנהל/ת שלו');
       setTimeout(() => go(null), 2500);
     },
     reset(d) {
