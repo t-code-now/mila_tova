@@ -1277,6 +1277,32 @@ function initManage() {
   if (byEmail) {
     $('#authHint').textContent = 'אין לכם עדיין חשבון? עברו ל״הרשמה״ – רק אימייל וסיסמה.';
   }
+  if (backend.loginWithGoogle) {
+    $('#googleBtn').hidden = false;
+    $('#googleOr').hidden = false;
+    $('#googleBtn').addEventListener('click', async () => {
+      $('#googleBtn').disabled = true;
+      try {
+        const cred = await backend.loginWithGoogle();
+        store.set('mt:mgr', cred);
+        toast(`שלום ${cred.user} 👋`);
+        showDash();
+      } catch (err) {
+        if (!err.silent) toast(err.message, { error: true, ms: 6000 });
+      } finally {
+        $('#googleBtn').disabled = false;
+      }
+    });
+    $('#linkGoogleBtn').addEventListener('click', async () => {
+      try {
+        await backend.linkGoogle();
+        $('#linkGoogleBtn').hidden = true;
+        toast('✔️ חשבון Google חובר – מעכשיו אפשר להיכנס גם עם Google וגם עם סיסמה', { ms: 6000 });
+      } catch (err) {
+        if (!err.silent) toast(err.message, { error: true, ms: 6000 });
+      }
+    });
+  }
   $('#forgotBtn').addEventListener('click', async () => {
     const email = $('#authUser').value.trim();
     if (!email) { toast('הקלידו קודם את האימייל', { error: true }); $('#authUser').focus(); return; }
@@ -1343,6 +1369,7 @@ async function showDash() {
   $('#mgrUser').hidden = false;
   $('#mgrName').textContent = mgr().user;
   await loadBoards();
+  $('#linkGoogleBtn').hidden = !backend.linkGoogle || backend.hasGoogle();
 }
 
 async function loadBoards() {

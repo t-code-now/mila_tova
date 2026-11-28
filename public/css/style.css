@@ -481,3 +481,10 @@ img.emoji { width: 1.2em; height: 1.2em; vertical-align: -0.24em; object-fit: co
 .emoji-cats .cat img.emoji { width: 1.7rem; height: 1.7rem; margin: 0; }
 .emoji-cats .cat.active { border-color: var(--accent); background: #fff0f4; }
 #emojiAllList { padding: 0; }
+
+/* Google sign-in */
+.btn.google { background: #fff; border-color: #dadce0; color: #3c4043; }
+.btn.google .g { font: 700 1.1em/1 Arial, sans-serif; background: conic-gradient(from -45deg, #ea4335 0 25%, #4285f4 0 50%, #34a853 0 75%, #fbbc05 0); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.or { display: flex; align-items: center; gap: .8rem; color: var(--muted); font-size: .85rem; }
+.or::before, .or::after { content: ''; flex: 1; border-top: 1px solid #eadfcd; }
+.mgr-user { flex-wrap: wrap; }

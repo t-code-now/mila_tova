@@ -21,9 +21,13 @@ const AUTH_MESSAGES = {
   'auth/missing-password': [400, 'צריך להקליד סיסמה'],
   'auth/weak-password': [400, 'הסיסמה צריכה לפחות 6 תווים'],
   'auth/email-already-in-use': [409, 'כבר יש חשבון עם האימייל הזה – נסו "כניסה"'],
-  'auth/credential-already-in-use': [409, 'כבר יש חשבון עם האימייל הזה – נסו "כניסה"'],
+  'auth/credential-already-in-use': [409, 'חשבון ה-Google הזה כבר מחובר לחשבון אחר'],
   'auth/too-many-requests': [429, 'יותר מדי ניסיונות. נסו שוב בעוד כמה דקות'],
   'auth/operation-not-allowed': [500, 'שיטת ההתחברות הזו לא הופעלה ב-Firebase (Authentication → Sign-in method)'],
+  'auth/popup-blocked': [400, 'הדפדפן חסם את חלון ההתחברות – אפשרו חלונות קופצים לאתר ונסו שוב'],
+  'auth/unauthorized-domain': [500, 'צריך להוסיף את t-code-now.github.io ל-Authorized domains ב-Firebase'],
+  'auth/provider-already-linked': [409, 'חשבון Google כבר מחובר לחשבון הזה'],
+  'auth/account-exists-with-different-credential': [409, 'קיים כבר חשבון עם האימייל הזה – היכנסו עם סיסמה וחברו את Google מדף הניהול'],
   'auth/configuration-not-found': [500, 'ההתחברות עדיין לא הופעלה ב-Firebase (Authentication → Get started)'],
   'auth/admin-restricted-operation': [500, 'התחברות אנונימית לא הופעלה ב-Firebase (Authentication → Sign-in method → Anonymous)'],
 };
@@ -31,6 +35,9 @@ function toError(e) {
   if (e instanceof BackendError) return e;
   const code = e?.code || '';
   if (AUTH_MESSAGES[code]) return new BackendError(...AUTH_MESSAGES[code]);
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    return Object.assign(new BackendError(499, ''), { silent: true });
+  }
   if (code === 'auth/network-request-failed' || code === 'unavailable' || code === 'deadline-exceeded') {
     return Object.assign(new Error('אין חיבור לאינטרנט כרגע'), { status: undefined });
   }
@@ -189,6 +196,23 @@ export const backend = {
     await requireSiteOwner(user);
     return { user: user.email, token: user.uid };
   }),
+  // Google: sign in, or connect Google to the account you're signed in to (keeps the password too)
+  loginWithGoogle: wrap(async () => {
+    const provider = new fb.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    const { user } = await fb.signInWithPopup(auth, provider);
+    states.clear();
+    await requireSiteOwner(user);
+    return { user: user.email, token: user.uid };
+  }),
+  linkGoogle: wrap(async () => {
+    const u = await manager();
+    const provider = new fb.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    await fb.linkWithPopup(u, provider);
+    return true;
+  }),
+  hasGoogle: () => !!auth.currentUser?.providerData?.some((p) => p.providerId === 'google.com'),
   logout: wrap(async () => {
     states.clear();
     await fb.signOut(auth);
