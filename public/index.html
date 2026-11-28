@@ -68,7 +68,7 @@
       <div class="tb-info">
         <span class="chip" id="liveChip" title="מחוברים עכשיו"><i class="dot"></i><span id="onlineCount">0</span></span>
         <span class="chip" id="countChip" title="פתקים היום">📝 <span id="noteCount">0</span></span>
-        <span class="chip" id="resetChip" title="הלוח מתאפס בחצות">🌙 <span id="resetIn"></span></span>
+        <span class="chip" id="resetChip" title="בכל לילה ב־00:00 הלוח מתנקה ומתחיל יום חדש">🌙 <span id="resetIn"></span></span>
       </div>
       <nav class="tb-actions">
         <button class="icon-btn" id="shareBtn" title="שיתוף והזמנה"><span>🔗</span><em>שיתוף</em></button>
@@ -203,7 +203,11 @@
       <button type="button" class="tab" data-etab="all">🔎 כל האימוג׳ים</button>
     </div>
     <div id="emojiFav" class="emoji-groups"><div id="emojiRecent"></div></div>
-    <div id="emojiAll" hidden></div>
+    <div id="emojiAll" hidden>
+      <input id="emojiSearch" type="search" placeholder="חיפוש באנגלית: heart, star, flower…" dir="ltr" autocomplete="off">
+      <div id="emojiCats" class="emoji-cats"></div>
+      <div id="emojiAllList" class="emoji-groups"></div>
+    </div>
   </dialog>
 
   <dialog id="noteDialog" class="note-dialog">

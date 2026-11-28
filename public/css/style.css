@@ -345,7 +345,6 @@ dialog::backdrop { background: rgb(30 15 5 / .55); -webkit-backdrop-filter: blur
 .emoji-groups h3 { font-size: .95rem; color: var(--muted); margin: .8rem 0 .3rem; }
 .emoji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.6rem, 1fr)); }
 #emojiAll { flex: 1; min-height: 0; display: flex; }
-#emojiAll emoji-picker { width: 100%; height: 100%; --border-size: 0; --background: var(--paper); --emoji-size: 1.7rem; --num-columns: 9; --indicator-color: var(--accent); }
 
 /* big note view */
 .note-dialog[open] { display: grid; place-items: center; width: 100vw; height: 100dvh; max-height: none; }
@@ -432,7 +431,6 @@ body.kiosk .cork { padding-bottom: 8rem; }
 .emj, .note-sticker, .quick-emojis button, .emoji-grid button, .sticker-btn {
   font-family: var(--emoji-font) !important; font-style: normal; font-weight: 400; letter-spacing: 0;
 }
-#emojiAll emoji-picker { --emoji-font-family: var(--emoji-font); }
 
 /* ============================================================ locked board */
 .banner.locked { background: #e8eefc; color: #1d3557; }
@@ -469,3 +467,17 @@ body.board-locked .fab { display: none; }
 .bcard-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
 #askVal { font-size: 1.2rem; }
 .forgot { align-self: center; color: var(--muted); font-size: .9rem; }
+
+/* ============================================================ 3D emoji */
+img.emoji { width: 1.2em; height: 1.2em; vertical-align: -0.24em; object-fit: contain; display: inline-block; margin: 0 .03em; }
+.quick-emojis button img.emoji, .emoji-grid button img.emoji { width: 1.75rem; height: 1.75rem; margin: 0; vertical-align: middle; }
+.note-sticker img.emoji, .sticker-btn img.emoji { width: 100%; height: 100%; margin: 0; }
+.quick-emojis button, .emoji-grid button { display: grid; place-items: center; }
+#emojiAll { flex-direction: column; gap: .6rem; padding: 0 1.2rem 1rem; }
+#emojiAll:not([hidden]) { display: flex; }
+#emojiSearch { flex: none; }
+.emoji-cats { display: flex; gap: .25rem; overflow-x: auto; flex: none; padding-bottom: .2rem; }
+.emoji-cats .cat { border: 2px solid transparent; background: #fff; border-radius: 12px; width: 2.8rem; height: 2.8rem; flex: none; display: grid; place-items: center; }
+.emoji-cats .cat img.emoji { width: 1.7rem; height: 1.7rem; margin: 0; }
+.emoji-cats .cat.active { border-color: var(--accent); background: #fff0f4; }
+#emojiAllList { padding: 0; }

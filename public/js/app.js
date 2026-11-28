@@ -59,34 +59,48 @@ function go(id) {
 function goManage() { location.hash = 'admin'; }
 window.addEventListener('hashchange', () => location.reload());
 
-// Animated emoji (Google Noto, CC BY 4.0) with a fallback to the plain emoji.
-const badSticker = new Set();
-function notoCode(e) { return [...e].map((c) => c.codePointAt(0).toString(16)).join('_'); }
+// ---------------------------------------------------------------- 3D emoji
+// Every emoji is drawn as the same 3D picture (Microsoft Fluent Emoji, MIT) on every device:
+// in the picker, on the note and as a sticker. Emoji without a picture fall back to the device's own.
+const EMOJI_BASE = new URL('../vendor/fluent-3d/', import.meta.url).href;
+const emojiCode = (e) => [...e].map((c) => c.codePointAt(0).toString(16)).join('-');
+const missingEmoji = new Set();
+function emojiNode(e, cls = 'emoji') {
+  const chars = [...e];
+  const cands = [
+    emojiCode(e),
+    emojiCode(e.replace(/️/g, '')),
+    emojiCode(chars[0] + '️' + chars.slice(1).join('').replace(/^️/, '')),
+  ].filter((c, i, arr) => arr.indexOf(c) === i && !missingEmoji.has(c));
+  const fallback = () => {
+    const t = document.createElement('span');
+    t.className = 'emj';
+    t.textContent = e;
+    return t;
+  };
+  if (!cands.length) return fallback();
+  const img = new Image();
+  img.className = cls;
+  img.alt = e;
+  img.draggable = false;
+  img.decoding = 'async';
+  let i = 0;
+  img.onerror = () => {
+    missingEmoji.add(cands[i]);
+    i++;
+    if (i < cands.length) img.src = EMOJI_BASE + cands[i] + '.webp';
+    else img.replaceWith(fallback());
+  };
+  img.src = EMOJI_BASE + cands[0] + '.webp';
+  return img;
+}
 function stickerNode(emoji, cls = 'note-sticker') {
   const span = document.createElement('span');
   span.className = cls;
-  if (!emoji) return span;
-  const codes = [notoCode(emoji), notoCode(emoji.replace(/️/g, ''))].filter((c, i, a) => a.indexOf(c) === i && !badSticker.has(c));
-  span.classList.add('emj');
-  if (!codes.length) { span.textContent = emoji; return span; }
-  const img = new Image();
-  img.alt = emoji;
-  img.decoding = 'async';
-  img.draggable = false;
-  let i = 0;
-  img.onerror = () => {
-    badSticker.add(codes[i]);
-    i++;
-    if (i < codes.length) img.src = `https://fonts.gstatic.com/s/e/notoemoji/latest/${codes[i]}/512.webp`;
-    else span.textContent = emoji;
-  };
-  img.src = `https://fonts.gstatic.com/s/e/notoemoji/latest/${codes[0]}/512.webp`;
-  span.append(img);
+  if (emoji) span.append(emojiNode(emoji, 'emoji big'));
   return span;
 }
 
-// Emoji are drawn with one emoji font everywhere (picker, text box, note, sticker),
-// so what you pick is exactly what appears on the note.
 const EMOJI_RE = /\p{Extended_Pictographic}|\p{Regional_Indicator}|⃣/u;
 const segmenter = Intl.Segmenter ? new Intl.Segmenter('he', { granularity: 'grapheme' }) : null;
 function graphemes(text) {
@@ -96,19 +110,13 @@ function graphemes(text) {
 function setRichText(el, text) {
   el.replaceChildren();
   let buf = '';
-  let emj = null;
-  const flush = () => { if (buf) { el.append(buf); buf = ''; } };
   for (const g of graphemes(text)) {
     if (EMOJI_RE.test(g)) {
-      flush();
-      if (!emj) { emj = document.createElement('span'); emj.className = 'emj'; el.append(emj); }
-      emj.textContent += g;
-    } else {
-      emj = null;
-      buf += g;
-    }
+      if (buf) { el.append(buf); buf = ''; }
+      el.append(emojiNode(g));
+    } else buf += g;
   }
-  flush();
+  if (buf) el.append(buf);
 }
 
 function timeAgo(t) {
@@ -201,6 +209,7 @@ function forgetBoard(id) { store.set('mt:recent', recentBoards().filter((x) => x
 
 function initHome() {
   show('home');
+  for (const n of $$('.hero-notes span')) setRichText(n, n.textContent);
   const flash = store.get('mt:flash', '');
   if (flash) { store.del('mt:flash'); setTimeout(() => toast(flash, { error: true, ms: 7000 }), 300); }
   document.title = 'מילה טובה – כח גדול!';
@@ -323,7 +332,10 @@ function updateCountdown() {
   const ms = resetAt - Date.now();
   if (ms < -8000) { resetAt = Date.now() + 60000; resync(); return; }
   const mins = Math.max(0, Math.ceil(ms / 60000));
-  $('#resetIn').textContent = `מתאפס בעוד ${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')}`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  const left = h ? `${h} שע׳${m ? ` ו־${m} דק׳` : ''}` : `${m} דק׳`;
+  $('#resetIn').textContent = `לוח חדש בחצות · עוד ${left}`;
 }
 setInterval(() => {
   updateCountdown();
@@ -552,7 +564,8 @@ function buildComposer() {
   for (const e of QUICK_EMOJIS) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.textContent = e;
+    b.title = e;
+    b.append(emojiNode(e));
     b.addEventListener('click', () => insertEmoji(e));
     $('#quickEmojis').append(b);
   }
@@ -741,19 +754,12 @@ async function sendNote() {
 }
 
 // ---------------------------------------------------------------- emoji picker
-const HE_I18N = {
-  categoriesLabel: 'קטגוריות', emojiUnsupportedMessage: 'הדפדפן לא תומך באימוג׳ים צבעוניים.',
-  favoritesLabel: 'מועדפים', loadingMessage: 'טוען…', networkErrorMessage: 'לא הצלחנו לטעון אימוג׳ים.',
-  regionLabel: 'בחירת אימוג׳י', searchDescription: 'השתמשו בחיצים כדי לבחור ובאנטר כדי להוסיף.',
-  searchLabel: 'חיפוש (באנגלית: heart, star, flower…)', searchResultsLabel: 'תוצאות חיפוש',
-  skinToneDescription: 'השתמשו בחיצים כדי לבחור גוון.', skinToneLabel: 'גוון עור ({skinTone})', skinTonesLabel: 'גווני עור',
-  skinTones: ['ברירת מחדל', 'בהיר', 'בהיר-בינוני', 'בינוני', 'בינוני-כהה', 'כהה'],
-  categories: {
-    custom: 'מותאם', 'smileys-emotion': 'סמיילים ורגשות', 'people-body': 'אנשים', 'animals-nature': 'חיות וטבע',
-    'food-drink': 'אוכל ושתייה', 'travel-places': 'מקומות', activities: 'פעילויות', objects: 'חפצים', symbols: 'סמלים', flags: 'דגלים',
-  },
-};
+const ALL_GROUPS = [
+  [0, '😀', 'סמיילים'], [1, '👋', 'אנשים'], [3, '🐶', 'חיות וטבע'], [4, '🍕', 'אוכל'],
+  [5, '🌍', 'מקומות'], [6, '⚽', 'פעילויות'], [7, '💡', 'חפצים'], [8, '💖', 'סמלים'], [9, '🇮🇱', 'דגלים'],
+];
 let emojiBuilt = false;
+let allEmoji = null; // [[emoji, group, english keywords], …]
 function pickEmoji(e) {
   if (emojiTarget === 'sticker') {
     rememberEmoji(e);
@@ -766,6 +772,46 @@ function pickEmoji(e) {
     toast(`${e} נוסף`, { ms: 900 });
   }
 }
+function emojiGrid(items) {
+  const grid = document.createElement('div');
+  grid.className = 'emoji-grid';
+  for (const e of items) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.title = e;
+    b.append(emojiNode(e));
+    b.addEventListener('click', () => pickEmoji(e));
+    grid.append(b);
+  }
+  return grid;
+}
+async function showAllEmoji(group, search = '') {
+  const box = $('#emojiAllList');
+  if (!allEmoji) {
+    box.textContent = 'טוען…';
+    try {
+      allEmoji = await (await fetch(new URL('../vendor/emoji-3d.json', import.meta.url))).json();
+    } catch {
+      box.textContent = 'לא הצלחנו לטעון את האימוג׳ים, נסו שוב';
+      return;
+    }
+  }
+  const q = search.trim().toLowerCase();
+  const items = q
+    ? allEmoji
+      .map((x) => {
+        const words = x[2].toLowerCase().split(/[\s_:-]+/);
+        const score = x[0] === q ? 0 : words.includes(q) ? 1 : words.slice(0, 6).some((w) => w.startsWith(q)) ? 2 : words.some((w) => w.startsWith(q)) ? 3 : 9;
+        return [score, x];
+      })
+      .filter(([sc]) => sc < 9)
+      .sort((a, b) => a[0] - b[0])
+      .map(([, x]) => x)
+      .slice(0, 240)
+    : allEmoji.filter((x) => x[1] === group);
+  box.replaceChildren(items.length ? emojiGrid(items.map((x) => x[0])) : Object.assign(document.createElement('p'), { className: 'hint', textContent: 'לא נמצא – נסו מילה באנגלית (heart, star, cat…)' }));
+  box.scrollTop = 0;
+}
 function buildEmojiDialog() {
   if (emojiBuilt) return;
   emojiBuilt = true;
@@ -774,37 +820,33 @@ function buildEmojiDialog() {
     h.textContent = g.name;
     $('#emojiFav').append(h, emojiGrid(g.items));
   }
+  // "all emoji": category bar + search
+  let group = 0;
+  const bar = $('#emojiCats');
+  for (const [id, icon, name] of ALL_GROUPS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'cat' + (id === 0 ? ' active' : '');
+    b.title = name;
+    b.append(emojiNode(icon));
+    b.addEventListener('click', () => {
+      group = id;
+      $('#emojiSearch').value = '';
+      for (const x of $$('.cat', bar)) x.classList.toggle('active', x === b);
+      showAllEmoji(group);
+    });
+    bar.append(b);
+  }
+  $('#emojiSearch').addEventListener('input', debounce((e) => showAllEmoji(group, e.target.value), 200));
   for (const t of $$('#emojiDialog [data-etab]')) {
-    t.addEventListener('click', async () => {
+    t.addEventListener('click', () => {
       for (const x of $$('#emojiDialog [data-etab]')) x.classList.toggle('active', x === t);
       const all = t.dataset.etab === 'all';
       $('#emojiFav').hidden = all;
       $('#emojiAll').hidden = !all;
-      if (all && !$('#emojiAll emoji-picker')) {
-        try {
-          const { Picker } = await import(new URL('../vendor/emoji-picker-element/index.js', import.meta.url).href);
-          const picker = new Picker({ dataSource: new URL('../vendor/emoji-data.json', import.meta.url).href, locale: 'en', i18n: HE_I18N });
-          picker.dir = 'rtl';
-          picker.addEventListener('emoji-click', (ev) => pickEmoji(ev.detail.unicode));
-          $('#emojiAll').append(picker);
-        } catch {
-          toast('לא הצלחנו לטעון את כל האימוג׳ים', { error: true });
-        }
-      }
+      if (all && !$('#emojiAllList').childElementCount) showAllEmoji(group);
     });
   }
-}
-function emojiGrid(items) {
-  const grid = document.createElement('div');
-  grid.className = 'emoji-grid';
-  for (const e of items) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = e;
-    b.addEventListener('click', () => pickEmoji(e));
-    grid.append(b);
-  }
-  return grid;
 }
 function openEmojiPicker(target) {
   emojiTarget = target;
@@ -814,7 +856,7 @@ function openEmojiPicker(target) {
   box.replaceChildren();
   if (recent.length) {
     const h = document.createElement('h3');
-    h.textContent = '🕘 בשימוש לאחרונה';
+    h.textContent = 'בשימוש לאחרונה';
     box.append(h, emojiGrid(recent));
   }
   $('#emojiDialog h2').textContent = target === 'sticker' ? 'בחירת מדבקה' : 'הוספת אימוג׳י';
