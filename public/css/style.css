@@ -467,3 +467,4 @@ body.board-locked .fab { display: none; }
 .chip2.warn { background: #e1ebff; color: #1d3557; }
 .bcard-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
 #askVal { font-size: 1.2rem; }
+.forgot { align-self: center; color: var(--muted); font-size: .9rem; }

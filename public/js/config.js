@@ -1,7 +1,7 @@
 // Which data layer the app uses:
-//   'local'    – preview: everything stays in this browser (tabs of the same browser sync live)
-//   'firebase' – GitHub Pages + Firebase: real sync between all devices (next step)
+//   'firebase' – the real thing: GitHub Pages + Firebase, live sync between all devices
+//   'local'    – preview only: everything stays in this browser (tabs of the same browser sync live)
 export const CONFIG = {
-  backend: 'local',
-  demo: true, // show the sample board, sample manager (demo / 123456) and the preview ribbon
+  backend: 'firebase',
+  demo: false, // true = sample board + sample manager (demo / 123456) + preview ribbon (local only)
 };

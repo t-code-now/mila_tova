@@ -123,14 +123,15 @@
         <button type="button" class="tab" data-auth="register">הרשמה למנהל חדש</button>
       </div>
       <form id="authForm" autocomplete="on">
-        <label>שם משתמש
-          <input name="user" id="authUser" required minlength="3" maxlength="30" autocomplete="username" autocapitalize="off" spellcheck="false">
+        <label id="authUserLabel">שם משתמש
+          <input name="user" id="authUser" required minlength="3" maxlength="80" autocomplete="username" autocapitalize="off" spellcheck="false">
         </label>
         <label>סיסמה
           <input name="pass" id="authPass" type="password" required minlength="6" autocomplete="current-password">
         </label>
         <p class="hint" id="authHint"></p>
         <button class="btn primary big" type="submit" id="authSubmit">כניסה</button>
+        <button class="link forgot" type="button" id="forgotBtn" hidden>שכחתי סיסמה</button>
       </form>
     </section>
 

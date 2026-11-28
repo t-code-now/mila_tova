@@ -1,6 +1,6 @@
 // Minimal service worker: lets the app be installed on a tablet/phone and opens
 // the last version of the app shell even if the network is down for a moment.
-const CACHE = 'mila-tova-v2';
+const CACHE = 'mila-tova-v3';
 const SHELL = ['./', './css/style.css', './js/app.js', './js/options.js', './js/config.js', './vendor/qrcode.js', './icon.svg', './manifest.webmanifest'];
 const INDEX = new URL('./', self.location).href;
 

@@ -33,10 +33,19 @@ npm start
 
 ## איפה נשמרים הנתונים
 `public/js/config.js` קובע את שכבת הנתונים:
-- `local` – תצוגה מקדימה: הכל נשמר רק בדפדפן (לשוניות של אותו דפדפן מסתנכרנות). עם `demo: true` מופיעים לוח הדגמה ומנהל הדגמה (`demo` / `123456`).
-- `firebase` – הגרסה האמיתית: GitHub Pages + Firebase, סנכרון בין כל המכשירים (השלב הבא).
+- `firebase` – הגרסה האמיתית: Firestore + Firebase Authentication, סנכרון חי בין כל המכשירים.
+  - מורים שכותבים פתקים מחוברים אוטומטית באופן אנונימי (כך כל מכשיר יכול לערוך/למחוק רק את הפתקים שלו).
+  - מנהלים נרשמים עם אימייל וסיסמה (כולל "שכחתי סיסמה").
+  - כללי האבטחה נמצאים ב־`firestore.rules`.
+  - לוח עם קוד כניסה: הפתקים שמורים ב"חדר" שהכתובת שלו נגזרת מהקוד, כך שבלי הקוד אי אפשר למצוא או לקרוא אותם.
+- `local` – תצוגה מקדימה בלבד: הכל נשמר בדפדפן. עם `demo: true` מופיעים לוח ומנהל הדגמה (`demo` / `123456`).
+
+## הקמה (פעם אחת)
+1. Firebase: ליצור פרויקט, Firestore (production mode), ו־Authentication עם **Email/Password** ו־**Anonymous**.
+2. להדביק את התוכן של `firestore.rules` ב־Firestore → Rules → Publish.
+3. GitHub: Settings → Pages → Source: **GitHub Actions**. כל דחיפה לענף הראשי מעלה את האתר (`.github/workflows/pages.yml`).
 
 ## טכנולוגיה
-- HTML/CSS/JavaScript נקי, RTL, PWA – רץ על כל אחסון סטטי (GitHub Pages).
+- HTML/CSS/JavaScript נקי, RTL, PWA – רץ על כל אחסון סטטי (GitHub Pages). ספריית Firebase מצורפת ב־`public/vendor/firebase.js`.
 - אימוג׳ים: גופן Noto Color Emoji בכל מקום (בבחירה, בתיבת הטקסט ועל הפתק) כדי שמה שבוחרים זה מה שמופיע. מדבקות מונפשות: Noto Emoji (CC BY 4.0).
 - ספריות מצורפות מקומית ב־`public/vendor` (בחירת אימוג׳ים, QR).

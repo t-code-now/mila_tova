@@ -240,7 +240,11 @@ let isAdmin = false; // the signed-in manager owns this board
 function mgr() { return store.get('mt:mgr', null); }
 function accessCode(id = board?.id) { return store.get(`mt:access:${id}`, ''); }
 function opts(id = board?.id) { return { accessCode: accessCode(id), cred: mgr() }; }
-function mine() { return new Set(store.get(`mt:mine:${board.id}:${board.day}`, [])); }
+function mine() {
+  const set = new Set(store.get(`mt:mine:${board.id}:${board.day}`, []));
+  for (const [id, rec] of notes) if (rec.data.mine) set.add(id);
+  return set;
+}
 function addMine(id) {
   const s = mine();
   s.add(id);
@@ -308,7 +312,9 @@ function renderBoardMeta() {
   resetAt = Date.now() + board.msUntilReset;
   document.body.classList.toggle('board-locked', !!board.locked);
   $('#lockedBanner').hidden = !board.locked;
-  $('#onlineCount').textContent = board.online || 1;
+  $('#onlineCount').textContent = board.online ?? '';
+  $('#onlineCount').hidden = board.online == null;
+  $('#liveChip').title = board.online == null ? 'מחובר בזמן אמת' : 'מחוברים עכשיו';
   updateCountdown();
 }
 function updateCountdown() {
@@ -419,6 +425,7 @@ function connect() {
     presence: (d) => { $('#onlineCount').textContent = d.online; },
     update: (n) => updateNoteEl(n),
     board: (d) => {
+      if (d.rekey) { location.reload(); return; }
       const wasLocked = board.locked;
       Object.assign(board, d);
       renderBoardMeta();
@@ -820,7 +827,7 @@ function openNote(id) {
   const big = $('#bigNote');
   fillNote(big, { ...rec.data, rot: -1 });
   big.className = 'note big';
-  const liked = likedSet().has(id);
+  const liked = rec.data.liked ?? likedSet().has(id);
   $('#likeBtn').classList.toggle('liked', liked);
   $('#likeBtn span').textContent = rec.data.likes || 0;
   $('#deleteBtn').hidden = !(mine().has(id) || isAdmin);
@@ -840,6 +847,7 @@ async function likeOpenNote() {
     if (r.liked) s.add(id); else s.delete(id);
     store.set(`mt:liked:${board.id}:${board.day}`, [...s]);
     btn.classList.toggle('liked', r.liked);
+    if (notes.get(id)) notes.get(id).data.liked = r.liked;
     updateLikes(id, r.likes);
   } catch (e) {
     toast(e.message, { error: true });
@@ -1187,12 +1195,33 @@ function initManage() {
     for (const t of $$('[data-auth]')) t.classList.toggle('active', t.dataset.auth === m);
     $('#authSubmit').textContent = m === 'login' ? 'כניסה' : 'יצירת חשבון מנהל';
     $('#authForm').pass.autocomplete = m === 'login' ? 'current-password' : 'new-password';
+    const email = backend.authKind === 'email';
     $('#authHint').textContent = m === 'login'
       ? 'אין לכם עדיין חשבון? עברו ל״הרשמה״ – זה לוקח 10 שניות.'
-      : 'בחרו שם משתמש וסיסמה (לפחות 6 תווים). שמרו אותם – איתם מנהלים את כל הלוחות שלכם.';
+      : email ? 'הקלידו אימייל ובחרו סיסמה (לפחות 6 תווים). איתם מנהלים את כל הלוחות שלכם.'
+        : 'בחרו שם משתמש וסיסמה (לפחות 6 תווים). שמרו אותם – איתם מנהלים את כל הלוחות שלכם.';
   };
   for (const t of $$('[data-auth]')) t.addEventListener('click', () => setMode(t.dataset.auth));
+  const byEmail = backend.authKind === 'email';
+  if (byEmail) {
+    $('#authUserLabel').firstChild.textContent = 'אימייל';
+    $('#authUser').type = 'email';
+    $('#authUser').autocomplete = 'email';
+    $('#authUser').dir = 'ltr';
+    $('#forgotBtn').hidden = false;
+  }
   setMode('login');
+  if (byEmail) {
+    $('#authHint').textContent = 'אין לכם עדיין חשבון? עברו ל״הרשמה״ – רק אימייל וסיסמה.';
+  }
+  $('#forgotBtn').addEventListener('click', async () => {
+    const email = $('#authUser').value.trim();
+    if (!email) { toast('הקלידו קודם את האימייל', { error: true }); $('#authUser').focus(); return; }
+    try {
+      await backend.resetPassword(email);
+      toast('📧 שלחנו קישור לאיפוס סיסמה לאימייל (בדקו גם בספאם)', { ms: 7000 });
+    } catch (err) { toast(err.message, { error: true }); }
+  });
   if (CONFIG.demo) $('#authHint').textContent = 'בתצוגה המקדימה אפשר להיכנס עם: משתמש demo, סיסמה 123456 – או להירשם חדש.';
 
   $('#authForm').addEventListener('submit', async (e) => {
@@ -1214,8 +1243,9 @@ function initManage() {
       btn.disabled = false;
     }
   });
-  $('#logoutBtn').addEventListener('click', () => {
+  $('#logoutBtn').addEventListener('click', async () => {
     store.del('mt:mgr');
+    await backend.logout?.().catch(() => {});
     $('#dash').hidden = true;
     $('#mgrUser').hidden = true;
     $('#authBox').hidden = false;
