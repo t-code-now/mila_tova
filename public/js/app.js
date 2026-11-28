@@ -209,7 +209,7 @@ function forgetBoard(id) { store.set('mt:recent', recentBoards().filter((x) => x
 
 function initHome() {
   show('home');
-  for (const n of $$('.hero-notes span')) setRichText(n, n.textContent);
+  for (const n of $$('.hero-notes span, #homeFoot')) setRichText(n, n.textContent);
   const flash = store.get('mt:flash', '');
   if (flash) { store.del('mt:flash'); setTimeout(() => toast(flash, { error: true, ms: 7000 }), 300); }
   document.title = 'מילה טובה – כח גדול!';
