@@ -220,7 +220,6 @@ function initHome() {
       ul.append(li);
     }
   }
-  $('#toManage').addEventListener('click', goManage);
   $('#joinForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const v = new FormData(e.target).get('code').trim();
@@ -940,13 +939,10 @@ function openShare(b = board) {
 // ---------------------------------------------------------------- board admin (owner only)
 function setAdminUi() {
   $('#adminBanner').hidden = !isAdmin;
+  $('#adminBtn').hidden = !isAdmin; // the manager tools are invisible to everyone else
 }
 function openAdmin() {
-  if (!isAdmin) {
-    if (mgr()) toast('הלוח הזה שייך למנהל/ת אחר/ת', { error: true });
-    else goManage();
-    return;
-  }
+  if (!isAdmin) return;
   $('#lockToggle').textContent = board.locked ? '🔓 פתיחת הלוח לכתיבה' : '🔒 נעילת הלוח לכתיבה';
   $('#adminDialog').showModal();
 }
@@ -1266,6 +1262,14 @@ function initManage() {
       openShare(b);
     } catch (err) { toast(err.message, { error: true }); }
   });
+  // Once the site has its owner, nobody else can sign up as a manager.
+  Promise.resolve(backend.siteHasOwner?.()).then((has) => {
+    if (has) {
+      $('[data-auth=register]').hidden = true;
+      setMode('login');
+      $('#authHint').textContent = 'דף הניהול פרטי – הכניסה רק למנהל/ת האתר.';
+    }
+  }).catch(() => {});
   if (mgr()) showDash();
 }
 

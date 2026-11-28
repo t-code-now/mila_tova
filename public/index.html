@@ -33,14 +33,7 @@
       <p class="tagline">לוח פתקים משותף של חיזוקים ומילים טובות.<br>לחדר המורים, לצוות, לכיתה, למשפחה – לכל קבוצה.</p>
     </header>
 
-    <section class="home-grid">
-      <section class="card manage-card">
-        <h2>✨ רוצים לוח משלכם?</h2>
-        <p>נרשמים פעם אחת כמנהלים, ואז אפשר לפתוח כמה לוחות שרוצים – לכל צוות, כיתה או קבוצה – ולשלוט בכל אחד:
-          לנעול לכתיבה, להוסיף קוד כניסה, לשתף, לנקות או למחוק.</p>
-        <button class="btn primary big" type="button" id="toManage">לדף הניהול ⚙️</button>
-      </section>
-
+    <section class="home-grid single">
       <form id="joinForm" class="card" autocomplete="off">
         <h2>🔗 הצטרפות ללוח קיים</h2>
         <label>קוד הלוח או קישור
@@ -55,7 +48,7 @@
     </section>
 
     <section class="how">
-      <div><b>1</b> פותחים לוח לקבוצה ומשתפים קישור או QR</div>
+      <div><b>1</b> סורקים את ה־QR או פותחים את הקישור ללוח של הקבוצה</div>
       <div><b>2</b> כל אחד כותב פתק – בשם או אנונימי – עם צבע, גופן ואימוג׳ים</div>
       <div><b>3</b> הפתקים מופיעים מיד בכל המסכים. בחצות הלוח מתאפס ליום חדש ☀️</div>
     </section>
@@ -81,7 +74,7 @@
         <button class="icon-btn" id="shareBtn" title="שיתוף והזמנה"><span>🔗</span><em>שיתוף</em></button>
         <button class="icon-btn" id="fsBtn" title="מסך מלא"><span>⛶</span><em>מסך מלא</em></button>
         <button class="icon-btn" id="kioskBtn" title="נעילת מסך תצוגה"><span>🔒</span><em>מצב תצוגה</em></button>
-        <button class="icon-btn" id="adminBtn" title="ניהול"><span>⚙️</span><em>ניהול</em></button>
+        <button class="icon-btn" id="adminBtn" title="ניהול" hidden><span>⚙️</span><em>ניהול</em></button>
         <button class="icon-btn" id="homeBtn" title="לדף הבית"><span>🏠</span><em>בית</em></button>
       </nav>
       <button class="icon-btn kiosk-only" id="unlockBtn" title="יציאה ממצב תצוגה"><span>🔐</span></button>

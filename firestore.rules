@@ -4,6 +4,7 @@ rules_version = '2';
 // Paste into: Firebase console → Firestore → Rules → Publish.
 //
 // Data layout:
+//   config/owner                     uid of the site owner (the only one who may create boards)
 //   boards/{b}                       name, tz, owner (manager uid), locked, hasCode, roomVer, createdAt
 //   boards/{b}/private/meta          roomKey (owner only)
 //   boards/{b}/keys/{k}              marks k as the board's current note room (readable only if you know k)
@@ -20,6 +21,10 @@ service cloud.firestore {
     function roomOk(b, k) { return exists(/databases/$(database)/documents/boards/$(b)/keys/$(k)); }
     function unlocked(b) { return get(boardPath(b)).data.locked == false; }
     function str(v, max) { return v is string && v.size() <= max; }
+    // The site owner: the first manager account that signed in (config/owner). Only they create boards.
+    function isSiteOwner() {
+      return isManager() && get(/databases/$(database)/documents/config/owner).data.uid == request.auth.uid;
+    }
 
     function noteFieldsOk(d) {
       return str(d.text, 1200) && d.text.size() > 0
@@ -55,10 +60,19 @@ service cloud.firestore {
         && d.locked is bool && d.hasCode is bool && d.roomVer is int;
     }
 
+    match /config/owner {
+      allow get: if true;
+      allow create: if isManager()
+        && request.resource.data.keys().hasOnly(['uid', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.at == request.time;
+      allow update, delete: if false;
+    }
+
     match /boards/{b} {
       allow get: if true;
       allow list: if signedIn() && resource.data.owner == request.auth.uid;
-      allow create: if isManager()
+      allow create: if isSiteOwner()
         && request.resource.data.keys().hasOnly(['name', 'tz', 'owner', 'locked', 'hasCode', 'roomVer', 'createdAt'])
         && request.resource.data.owner == request.auth.uid
         && str(request.resource.data.tz, 64)

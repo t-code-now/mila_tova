@@ -70,6 +70,28 @@ async function manager() {
   if (!u || u.isAnonymous) throw new BackendError(401, 'צריך להתחבר מחדש לדף הניהול');
   return u;
 }
+// The site has one owner: the first manager account that signs in. Only that account may manage.
+const ownerRef = () => fb.doc(db, 'config', 'owner');
+async function claimOrCheckOwner(u) {
+  try {
+    const snap = await fb.getDoc(ownerRef());
+    if (!snap.exists()) {
+      await fb.setDoc(ownerRef(), { uid: u.uid, at: fb.serverTimestamp() });
+      return true;
+    }
+    return snap.data().uid === u.uid;
+  } catch (e) {
+    // Older security rules (before config/owner existed) refuse this; board rules still apply.
+    if (e?.code === 'permission-denied') return true;
+    throw e;
+  }
+}
+async function requireSiteOwner(u) {
+  if (!(await claimOrCheckOwner(u))) {
+    await fb.signOut(auth);
+    throw new BackendError(403, 'דף הניהול פרטי – לחשבון הזה אין הרשאת ניהול');
+  }
+}
 
 // ---------------------------------------------------------------- paths & helpers
 const boardRef = (id) => fb.doc(db, 'boards', id);
@@ -158,22 +180,28 @@ export const backend = {
     } else {
       user = (await fb.createUserWithEmailAndPassword(auth, String(email).trim(), pass)).user;
     }
+    await requireSiteOwner(user);
     return { user: user.email, token: user.uid };
   }),
   loginManager: wrap(async (email, pass) => {
     const { user } = await fb.signInWithEmailAndPassword(auth, String(email).trim(), pass);
     states.clear();
+    await requireSiteOwner(user);
     return { user: user.email, token: user.uid };
   }),
   logout: wrap(async () => {
     states.clear();
     await fb.signOut(auth);
   }),
+  siteHasOwner: async () => {
+    try { return (await fb.getDoc(ownerRef())).exists(); } catch { return false; }
+  },
   resetPassword: wrap(async (email) => {
     await fb.sendPasswordResetEmail(auth, String(email).trim());
   }),
   listBoards: wrap(async () => {
     const u = await manager();
+    if (!(await claimOrCheckOwner(u))) throw new BackendError(401, 'צריך להתחבר מחדש לדף הניהול');
     const snap = await fb.getDocs(fb.query(fb.collection(db, 'boards'), fb.where('owner', '==', u.uid)));
     const out = await Promise.all(snap.docs.map(async (d) => {
       const key = (await fb.getDoc(metaRef(d.id))).data()?.roomKey;
