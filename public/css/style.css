@@ -419,3 +419,7 @@ body.kiosk .cork { padding-bottom: 8rem; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* preview ribbon */
+.demo-bar { background: #2b2118; color: #fff7d6; text-align: center; font-size: .82rem; padding: .4rem 16px; line-height: 1.5; }
+.demo-bar b { color: var(--yellow); letter-spacing: 2px; }

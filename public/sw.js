@@ -1,7 +1,8 @@
 // Minimal service worker: lets the app be installed on a tablet/phone and opens
 // the last version of the app shell even if the network is down for a moment.
-const CACHE = 'mila-tova-v1';
-const SHELL = ['/', '/css/style.css', '/js/app.js', '/js/options.js', '/vendor/qrcode.js', '/icon.svg', '/manifest.webmanifest'];
+const CACHE = 'mila-tova-v2';
+const SHELL = ['./', './css/style.css', './js/app.js', './js/options.js', './js/config.js', './vendor/qrcode.js', './icon.svg', './manifest.webmanifest'];
+const INDEX = new URL('./', self.location).href;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -20,10 +21,10 @@ self.addEventListener('fetch', (e) => {
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(e.request.mode === 'navigate' ? '/' : e.request, copy));
+          caches.open(CACHE).then((c) => c.put(e.request.mode === 'navigate' ? INDEX : e.request, copy));
         }
         return res;
       })
-      .catch(() => caches.match(e.request.mode === 'navigate' ? '/' : e.request)),
+      .catch(() => caches.match(e.request.mode === 'navigate' ? INDEX : e.request)),
   );
 });

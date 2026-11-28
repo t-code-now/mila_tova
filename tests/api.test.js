@@ -77,9 +77,11 @@ test('create board, add note, like, delete — and validation', async () => {
 });
 
 test('static routes serve the app and block path traversal', async () => {
-  let res = await fetch(base + '/b/abc123');
+  let res = await fetch(base + '/');
   assert.equal(res.status, 200);
   assert.match(await res.text(), /מילה טובה/);
+  res = await fetch(base + '/b/abc123', { redirect: 'manual' });
+  assert.equal(res.headers.get('location'), '/#b-abc123');
   res = await fetch(base + '/js/../../server.js');
   assert.notEqual(res.status, 200);
   res = await fetch(base + '/%2e%2e/server.js');

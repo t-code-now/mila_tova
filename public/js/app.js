@@ -1,4 +1,6 @@
 import { COLORS, FONTS, QUICK_EMOJIS, EMOJI_GROUPS, STICKERS, LIMITS, GOOGLE_FONTS_URL } from './options.js';
+import { CONFIG } from './config.js';
+import { backend } from './backend/index.js';
 
 // ================================================================ utilities
 const $ = (s, el = document) => el.querySelector(s);
@@ -49,20 +51,12 @@ function toast(msg, { error = false, ms = 3200 } = {}) {
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, ms);
 }
 
-async function api(path, { method = 'GET', body, headers = {} } = {}) {
-  const res = await fetch('/api' + path, {
-    method,
-    headers: { 'Content-Type': 'application/json', ...headers },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const e = new Error(data.error || 'משהו השתבש, נסו שוב');
-    e.status = res.status;
-    throw e;
-  }
-  return data;
+// Routing works with a plain #hash so the app runs on any static host (GitHub Pages too).
+const boardHref = (id) => `#b-${id}`;
+function go(id) {
+  location.hash = id ? `b-${id}` : 'home';
 }
+window.addEventListener('hashchange', () => location.reload());
 
 // Animated emoji (Google Noto, CC BY 4.0) with a fallback to the plain emoji.
 const badSticker = new Set();
@@ -184,7 +178,7 @@ function initHome() {
     for (const b of list) {
       const li = document.createElement('li');
       const a = document.createElement('a');
-      a.href = `/b/${b.id}`;
+      a.href = boardHref(b.id);
       a.textContent = b.name;
       const small = document.createElement('small');
       small.textContent = b.id;
@@ -199,14 +193,11 @@ function initHome() {
     const btn = $('button[type=submit]', e.target);
     btn.disabled = true;
     try {
-      const b = await api('/boards', {
-        method: 'POST',
-        body: { name: fd.get('name'), pin: fd.get('pin'), tz: Intl.DateTimeFormat().resolvedOptions().timeZone },
-      });
+      const b = await backend.createBoard({ name: fd.get('name'), pin: fd.get('pin'), tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
       session.set(`mt:admin:${b.id}`, fd.get('pin'));
       rememberBoard(b);
       store.set('mt:justCreated', b.id);
-      location.assign(`/b/${b.id}`);
+      go(b.id);
     } catch (err) {
       toast(err.message, { error: true });
       btn.disabled = false;
@@ -215,9 +206,9 @@ function initHome() {
   $('#joinForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const v = new FormData(e.target).get('code').trim();
-    const mm = v.match(/\/b\/([a-z0-9]+)/i) || v.match(/^([a-z0-9]{4,12})$/i);
+    const mm = v.match(/[/#]b[/-]([a-z0-9]+)/i) || v.match(/^([a-z0-9]{4,12})$/i);
     if (!mm) return toast('קוד לא תקין', { error: true });
-    location.assign(`/b/${mm[1].toLowerCase()}`);
+    go(mm[1].toLowerCase());
   });
 }
 
@@ -241,7 +232,7 @@ async function initBoard(id) {
   show('board');
   setupBoardUi();
   try {
-    board = await api(`/boards/${id}`);
+    board = await backend.getBoard(id);
   } catch (e) {
     if (e.status === 404) {
       forgetBoard(id);
@@ -361,44 +352,44 @@ let everConnected = false;
 let dropped = false;
 function connect() {
   es?.close();
-  es = new EventSource(`/api/boards/${board.id}/events`);
-  es.onopen = () => {
-    setLive(true);
-    if (everConnected && dropped) resync();
-    everConnected = true;
-    dropped = false;
-    flushOutbox();
-  };
-  es.onerror = () => {
-    dropped = true;
-    setLive(false);
-    if (es.readyState === EventSource.CLOSED) setTimeout(connect, 5000);
-  };
-  es.addEventListener('note', (e) => addNote(JSON.parse(e.data)));
-  es.addEventListener('delete', (e) => removeNote(JSON.parse(e.data).id));
-  es.addEventListener('like', (e) => { const d = JSON.parse(e.data); updateLikes(d.id, d.likes); });
-  es.addEventListener('presence', (e) => { $('#onlineCount').textContent = JSON.parse(e.data).online; });
-  es.addEventListener('board', (e) => { board.name = JSON.parse(e.data).name; renderBoardMeta(); });
-  es.addEventListener('reset', (e) => {
-    const d = JSON.parse(e.data);
-    const newDay = d.day !== board.day;
-    board.day = d.day;
-    board.msUntilReset = d.msUntilReset;
-    renderBoardMeta();
-    for (const id of [...notes.keys()]) removeNote(id);
-    if (newDay) toast('☀️ יום חדש – לוח חדש! מי ראשון/ה לכתוב מילה טובה?', { ms: 6000 });
-    else if (d.manual) toast('הלוח נוקה 🧹');
+  es = backend.subscribe(board.id, {
+    open() {
+      setLive(true);
+      if (everConnected && dropped) resync();
+      everConnected = true;
+      dropped = false;
+      flushOutbox();
+    },
+    error() {
+      dropped = true;
+      setLive(false);
+    },
+    note: (n) => addNote(n),
+    delete: (d) => removeNote(d.id),
+    like: (d) => updateLikes(d.id, d.likes),
+    presence: (d) => { $('#onlineCount').textContent = d.online; },
+    board: (d) => { board.name = d.name; renderBoardMeta(); },
+    reset(d) {
+      const newDay = d.day !== board.day;
+      board.day = d.day;
+      board.msUntilReset = d.msUntilReset;
+      renderBoardMeta();
+      for (const id of [...notes.keys()]) removeNote(id);
+      if (newDay) toast('☀️ יום חדש – לוח חדש! מי ראשון/ה לכתוב מילה טובה?', { ms: 6000 });
+      else if (d.manual) toast('הלוח נוקה 🧹');
+      if (newDay && CONFIG.demo) setTimeout(resync, 500);
+    },
   });
 }
 async function resync() {
   try {
-    const b = await api(`/boards/${board.id}`);
+    const b = await backend.getBoard(board.id);
     board = b;
     renderBoardMeta();
     renderAll(b.notes, true);
   } catch { /* will retry on next reconnect */ }
 }
-window.addEventListener('online', () => { if (board) { flushOutbox(); if (es?.readyState === EventSource.CLOSED) connect(); } });
+window.addEventListener('online', () => { if (board) { flushOutbox(); es?.reconnect(); } });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && board) { resync(); requestWakeLock(); }
 });
@@ -413,7 +404,7 @@ async function flushOutbox() {
     for (const item of outbox()) {
       if (item.board !== board.id) continue;
       try {
-        const n = await api(`/boards/${item.board}/notes`, { method: 'POST', body: item.payload });
+        const n = await backend.addNote(item.board, item.payload);
         addMine(n.id);
         addNote(n);
         store.set('mt:outbox', outbox().filter((x) => x.payload.clientId !== item.payload.clientId));
@@ -609,7 +600,7 @@ async function sendNote() {
     $('#composer').close();
   };
   try {
-    const n = await api(`/boards/${board.id}/notes`, { method: 'POST', body: payload });
+    const n = await backend.addNote(board.id, payload);
     store.set('mt:outbox', outbox().filter((x) => x.payload.clientId !== payload.clientId));
     addMine(n.id);
     clearSent();
@@ -681,8 +672,8 @@ function buildEmojiDialog() {
       $('#emojiAll').hidden = !all;
       if (all && !$('#emojiAll emoji-picker')) {
         try {
-          const { Picker } = await import('/vendor/emoji-picker-element/index.js');
-          const picker = new Picker({ dataSource: '/vendor/emoji-data.json', locale: 'en', i18n: HE_I18N });
+          const { Picker } = await import(new URL('../vendor/emoji-picker-element/index.js', import.meta.url).href);
+          const picker = new Picker({ dataSource: new URL('../vendor/emoji-data.json', import.meta.url).href, locale: 'en', i18n: HE_I18N });
           picker.addEventListener('emoji-click', (ev) => pickEmoji(ev.detail.unicode));
           $('#emojiAll').append(picker);
         } catch {
@@ -721,7 +712,7 @@ async function likeOpenNote() {
   void btn.offsetWidth;
   btn.classList.add('bump');
   try {
-    const r = await api(`/boards/${board.id}/notes/${id}/like`, { method: 'POST', body: { clientToken: token } });
+    const r = await backend.toggleLike(board.id, id, token);
     const s = likedSet();
     if (r.liked) s.add(id); else s.delete(id);
     store.set(`mt:liked:${board.id}:${board.day}`, [...s]);
@@ -735,9 +726,7 @@ async function deleteOpenNote() {
   const id = openNoteId;
   if (!(await confirmBox('למחוק את הפתק הזה? אי אפשר לבטל.', 'כן, למחוק'))) return;
   try {
-    const headers = { 'X-Author-Token': token };
-    if (adminPin()) headers['X-Admin-Pin'] = adminPin();
-    await api(`/boards/${board.id}/notes/${id}`, { method: 'DELETE', headers });
+    await backend.deleteNote(board.id, id, { authorToken: token, adminPin: adminPin() });
     $('#noteDialog').close();
     removeNote(id);
     toast('הפתק נמחק');
@@ -796,7 +785,7 @@ function qrSvg(text) {
   q.make();
   return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
 }
-function boardLink() { return `${location.origin}/b/${board.id}`; }
+function boardLink() { return `${location.origin}${location.pathname}#b-${board.id}`; }
 function openShare() {
   const link = boardLink();
   $('#qrBig').innerHTML = qrSvg(link);
@@ -816,15 +805,7 @@ async function openAdmin() {
     const pin = await promptPin({
       title: '⚙️ כניסת מנהל',
       text: 'הקלידו את קוד המנהל שנבחר בפתיחת הלוח',
-      verify: async (p) => {
-        try {
-          await api(`/boards/${board.id}/admin`, { method: 'POST', headers: { 'X-Admin-Pin': p } });
-          return true;
-        } catch (e) {
-          if (e.status === 403) return false;
-          throw e;
-        }
-      },
+      verify: (p) => backend.checkAdmin(board.id, p),
     });
     if (!pin) return;
     session.set(`mt:admin:${board.id}`, pin);
@@ -980,7 +961,7 @@ function setupBoardUi() {
   $('#deleteBtn').addEventListener('click', deleteOpenNote);
   $('#noteDialog').addEventListener('close', () => { openNoteId = null; });
   $('#shareBtn').addEventListener('click', openShare);
-  $('#homeBtn').addEventListener('click', () => location.assign('/'));
+  $('#homeBtn').addEventListener('click', () => go(null));
   $('#fsBtn').addEventListener('click', () => (isFullscreen() ? exitFullscreen() : enterFullscreen()));
   if (!fsSupported()) $('#fsBtn').hidden = true;
   $('#fsReturn').addEventListener('click', () => { enterFullscreen(); requestWakeLock(); $('#fsReturn').hidden = true; });
@@ -1015,7 +996,7 @@ function setupBoardUi() {
   $('#adminOff').addEventListener('click', () => { session.del(`mt:admin:${board.id}`); setAdminUi(); });
   $('#renameBtn').addEventListener('click', async () => {
     try {
-      const b = await api(`/boards/${board.id}`, { method: 'PATCH', headers: { 'X-Admin-Pin': adminPin() }, body: { name: $('#renameInput').value } });
+      const b = await backend.renameBoard(board.id, adminPin(), $('#renameInput').value);
       board.name = b.name;
       renderBoardMeta();
       rememberBoard(board);
@@ -1025,7 +1006,7 @@ function setupBoardUi() {
   $('#clearBoardBtn').addEventListener('click', async () => {
     if (!(await confirmBox('לנקות את כל הפתקים של היום מהלוח? אי אפשר לבטל.', 'כן, לנקות הכל'))) return;
     try {
-      await api(`/boards/${board.id}/clear`, { method: 'POST', headers: { 'X-Admin-Pin': adminPin() } });
+      await backend.clearBoard(board.id, adminPin());
       $('#adminDialog').close();
     } catch (e) { toast(e.message, { error: true }); }
   });
@@ -1050,17 +1031,22 @@ function debounce(fn, ms) {
 
 // ================================================================ start
 const kiosk = store.get('mt:kiosk', null);
-const m = location.pathname.match(/^\/b\/([a-z0-9]+)\/?$/i);
+const legacy = location.pathname.match(/\/b\/([a-z0-9]+)\/?$/i); // old /b/<id> links
+const hashBoard = location.hash.match(/^#b-([a-z0-9]+)$/i);
+let route = hashBoard ? hashBoard[1].toLowerCase() : null;
+if (!route && !location.hash && CONFIG.demo) route = (await import('./backend/local.js')).DEMO_BOARD;
 $('#gfonts').href = GOOGLE_FONTS_URL;
-if (kiosk && (!m || m[1].toLowerCase() !== kiosk.board)) {
+if (CONFIG.demo) $('#demoBar').hidden = false;
+if (legacy) {
+  location.replace(location.pathname.replace(/b\/[a-z0-9]+\/?$/i, '') + `#b-${legacy[1].toLowerCase()}`);
+} else if (kiosk && route !== kiosk.board) {
   // A locked display screen always returns to its board (e.g. after a reboot).
-  location.replace(`/b/${kiosk.board}`);
-} else if (m) {
-  initBoard(m[1].toLowerCase());
+  location.hash = `b-${kiosk.board}`;
+} else if (route) {
+  initBoard(route);
 } else {
   initHome();
 }
-if ('serviceWorker' in navigator && location.hostname !== '127.0.0.1') {
-  navigator.serviceWorker.register('/sw.js').catch(() => {});
+if ('serviceWorker' in navigator && !CONFIG.demo && location.hostname !== '127.0.0.1') {
+  navigator.serviceWorker.register(new URL('../sw.js', import.meta.url)).catch(() => {});
 }
-

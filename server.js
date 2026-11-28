@@ -406,7 +406,12 @@ const CSP = [
 
 async function serveStatic(req, res, url) {
   let p = decodeURIComponent(url.pathname);
-  if (p === '/' || /^\/b\/[a-z0-9]+\/?$/i.test(p)) p = '/index.html';
+  const legacy = p.match(/^\/b\/([a-z0-9]+)\/?$/i); // old links → #b-<id>
+  if (legacy) {
+    res.writeHead(302, { Location: `/#b-${legacy[1].toLowerCase()}` });
+    return res.end();
+  }
+  if (p === '/') p = '/index.html';
   const file = path.normalize(path.join(PUBLIC_DIR, p));
   if (!file.startsWith(PUBLIC_DIR + path.sep)) throw new HttpError(403, 'אסור');
   let st;
