@@ -918,21 +918,34 @@ function qrSvg(text) {
   q.make();
   return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
 }
-// The link includes the board's entry code (when this device knows it), so a QR scan just works.
-function boardLink(b = board) {
-  const code = b.hasCode ? accessCode(b.id) : '';
+// A link can carry the board's entry code (then a QR scan goes straight in) — only if the
+// manager chooses to; by default people who get the link must type the code.
+function shareWithCode() { return store.get('mt:shareWithCode', false); }
+function boardLink(b = board, withCode = shareWithCode()) {
+  const code = withCode && b.hasCode ? accessCode(b.id) : '';
   return `${location.origin}${location.pathname}#b-${b.id}${code ? `-${code}` : ''}`;
 }
 let shareTarget = null;
-function openShare(b = board) {
-  shareTarget = b;
+function renderShare() {
+  const b = shareTarget;
+  const code = b.hasCode ? accessCode(b.id) : '';
   const link = boardLink(b);
   $('#qrBig').innerHTML = qrSvg(link);
   $('#shareCode').textContent = b.id;
   $('#shareLink').value = link;
-  $('#shareCodeNote').hidden = !(b.hasCode && accessCode(b.id));
-  $('#nativeShare').hidden = !navigator.share;
+  $('#shareWithCodeRow').hidden = !code;
+  $('#shareWithCode').checked = shareWithCode();
+  const note = $('#shareCodeNote');
+  note.hidden = !b.hasCode;
+  if (b.hasCode && !code) note.textContent = '🔑 הלוח נעול בקוד כניסה – מי שנכנס יתבקש להקליד אותו.';
+  else if (code && shareWithCode()) note.textContent = '⚠️ הקישור וה-QR כוללים את הקוד – כל מי שיקבל אותם ייכנס בלי להקליד קוד.';
+  else if (code) note.textContent = `🔑 מי שנכנס יתבקש להקליד את קוד הכניסה: ${code}`;
   $('#waShare').href = `https://wa.me/?text=${encodeURIComponent(`💛 מילה טובה – כח גדול!\nבואו לכתוב מילה טובה ללוח "${b.name}":\n${link}`)}`;
+}
+function openShare(b = board) {
+  shareTarget = b;
+  $('#nativeShare').hidden = !navigator.share;
+  renderShare();
   $('#shareDialog').showModal();
 }
 
@@ -1099,18 +1112,6 @@ function setupBoardUi() {
   $('#fsBtn').addEventListener('click', () => (isFullscreen() ? exitFullscreen() : enterFullscreen()));
   if (!fsSupported()) $('#fsBtn').hidden = true;
   $('#fsReturn').addEventListener('click', () => { enterFullscreen(); requestWakeLock(); $('#fsReturn').hidden = true; });
-  $('#copyLink').addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(boardLink(shareTarget));
-    } catch {
-      $('#shareLink').select();
-      document.execCommand('copy');
-    }
-    toast('הקישור הועתק 📋');
-  });
-  $('#nativeShare').addEventListener('click', () => {
-    navigator.share({ title: 'מילה טובה – כח גדול!', text: `בואו לכתוב מילה טובה ללוח "${shareTarget.name}"`, url: boardLink(shareTarget) }).catch(() => {});
-  });
   $('#kioskBtn').addEventListener('click', () => {
     $('#kioskForm').pin.value = '';
     $('#kioskDialog').showModal();
@@ -1142,6 +1143,28 @@ function setupBoardUi() {
       $('#adminDialog').close();
     } catch (e) { toast(e.message, { error: true }); }
   });
+  window.addEventListener('resize', debounce(() => { for (const { el } of notes.values()) markFit(el); }, 200));
+  document.fonts?.ready.then(() => { for (const { el } of notes.values()) markFit(el); });
+}
+// Wiring used on every page (board, home and the manager page).
+function setupCommonUi() {
+  $('#shareWithCode').addEventListener('change', (e) => {
+    store.set('mt:shareWithCode', e.target.checked);
+    renderShare();
+    if (board && document.body.classList.contains('kiosk')) $('#qrCornerCode').innerHTML = qrSvg(boardLink());
+  });
+  $('#copyLink').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(boardLink(shareTarget));
+    } catch {
+      $('#shareLink').select();
+      document.execCommand('copy');
+    }
+    toast('הקישור הועתק 📋');
+  });
+  $('#nativeShare').addEventListener('click', () => {
+    navigator.share({ title: 'מילה טובה – כח גדול!', text: `בואו לכתוב מילה טובה ללוח "${shareTarget.name}"`, url: boardLink(shareTarget) }).catch(() => {});
+  });
   // generic close buttons + click outside (not for the composer, to protect drafts)
   document.addEventListener('click', (e) => {
     const c = e.target.closest('[data-close]');
@@ -1153,8 +1176,6 @@ function setupBoardUi() {
       if (outside || d.id === 'noteDialog') d.close();
     }
   });
-  window.addEventListener('resize', debounce(() => { for (const { el } of notes.values()) markFit(el); }, 200));
-  document.fonts?.ready.then(() => { for (const { el } of notes.values()) markFit(el); });
 }
 function debounce(fn, ms) {
   let t;
@@ -1370,6 +1391,7 @@ function boardCard(b) {
 }
 
 // ================================================================ start
+setupCommonUi();
 const kiosk = store.get('mt:kiosk', null);
 const legacy = location.pathname.match(/\/b\/([a-z0-9]+)\/?$/i); // old /b/<id> links
 const hashBoard = location.hash.match(/^#b-([a-z0-9]+)(?:-(\d{4,8}))?$/i);
