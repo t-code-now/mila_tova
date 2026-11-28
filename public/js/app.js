@@ -277,7 +277,9 @@ async function initBoard(id) {
       if (store.get('mt:kiosk')?.board === id) store.del('mt:kiosk');
       show('home');
       initHome();
-      toast('הלוח לא נמצא 🤔 בדקו את הקוד', { error: true, ms: 5000 });
+      if (CONFIG.backend === 'local') {
+        toast('בתצוגה המקדימה כל לוח נשמר רק בדפדפן שבו נוצר – לכן בגלישה בסתר או במכשיר אחר הוא לא נמצא. אחרי החיבור ל-Firebase זה יעבוד מכל מכשיר.', { error: true, ms: 12000 });
+      } else toast('הלוח לא נמצא 🤔 בדקו את הקוד', { error: true, ms: 5000 });
       return;
     }
     toast('אין חיבור לשרת – מנסים שוב…', { error: true });
@@ -515,7 +517,11 @@ function syncFormFromDraft() {
   f.anon.checked = draft.anon;
   f.from.disabled = draft.anon;
 }
+function rememberEmoji(e) {
+  store.set('mt:recentEmoji', [e, ...store.get('mt:recentEmoji', []).filter((x) => x !== e)].slice(0, 24));
+}
 function insertEmoji(emoji) {
+  rememberEmoji(emoji);
   const ta = $('#composeForm').text;
   const [s, e] = lastCaret || [ta.value.length, ta.value.length];
   const v = ta.value.slice(0, s) + emoji + ta.value.slice(e);
@@ -741,6 +747,7 @@ const HE_I18N = {
 let emojiBuilt = false;
 function pickEmoji(e) {
   if (emojiTarget === 'sticker') {
+    rememberEmoji(e);
     draft.sticker = e;
     saveDraft();
     renderPreview();
@@ -756,16 +763,7 @@ function buildEmojiDialog() {
   for (const g of EMOJI_GROUPS) {
     const h = document.createElement('h3');
     h.textContent = g.name;
-    const grid = document.createElement('div');
-    grid.className = 'emoji-grid';
-    for (const e of g.items) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = e;
-      b.addEventListener('click', () => pickEmoji(e));
-      grid.append(b);
-    }
-    $('#emojiFav').append(h, grid);
+    $('#emojiFav').append(h, emojiGrid(g.items));
   }
   for (const t of $$('#emojiDialog [data-etab]')) {
     t.addEventListener('click', async () => {
@@ -787,9 +785,29 @@ function buildEmojiDialog() {
     });
   }
 }
+function emojiGrid(items) {
+  const grid = document.createElement('div');
+  grid.className = 'emoji-grid';
+  for (const e of items) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = e;
+    b.addEventListener('click', () => pickEmoji(e));
+    grid.append(b);
+  }
+  return grid;
+}
 function openEmojiPicker(target) {
   emojiTarget = target;
   buildEmojiDialog();
+  const recent = store.get('mt:recentEmoji', []);
+  const box = $('#emojiRecent');
+  box.replaceChildren();
+  if (recent.length) {
+    const h = document.createElement('h3');
+    h.textContent = '🕘 בשימוש לאחרונה';
+    box.append(h, emojiGrid(recent));
+  }
   $('#emojiDialog h2').textContent = target === 'sticker' ? 'בחירת מדבקה' : 'הוספת אימוג׳י';
   $('#emojiDialog').showModal();
 }

@@ -425,9 +425,10 @@ body.kiosk .cork { padding-bottom: 8rem; }
 .demo-bar b { color: var(--yellow); letter-spacing: 2px; }
 
 /* ============================================================ one emoji style everywhere */
-:root { --emoji-font: 'Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif; }
-body, input, textarea { font-family: 'Rubik', 'Noto Color Emoji', system-ui, sans-serif; }
-.emj, .note-sticker, .quick-emojis button, .emoji-grid button, .sticker-btn, .hero-notes span i {
+/* The device's own emoji (as in WhatsApp on that phone), used the same way in the picker,
+   the text box and on the note – so the note shows exactly what was picked. */
+:root { --emoji-font: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Android Emoji', 'Twemoji Mozilla', 'EmojiOne Color', sans-serif; }
+.emj, .note-sticker, .quick-emojis button, .emoji-grid button, .sticker-btn {
   font-family: var(--emoji-font) !important; font-style: normal; font-weight: 400; letter-spacing: 0;
 }
 #emojiAll emoji-picker { --emoji-font-family: var(--emoji-font); }
