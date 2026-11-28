@@ -27,6 +27,8 @@ jobs:
         with:
           node-version: 20
       - run: npm test
+      - name: Stamp the version (so browsers load the new files)
+        run: sed -i "s/__BUILD__/${GITHUB_SHA::8}/g" public/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

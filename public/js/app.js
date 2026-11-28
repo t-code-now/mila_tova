@@ -1024,6 +1024,7 @@ document.addEventListener('webkitfullscreenchange', () => {
 // Warn before closing / reloading a locked screen or an unsent note.
 window.addEventListener('beforeunload', (e) => {
   const composing = $('#composer').open && draft.text.trim();
+  if (reloadingForUpdate) return;
   if (document.body.classList.contains('kiosk') || composing) {
     e.preventDefault();
     e.returnValue = '';
@@ -1415,6 +1416,22 @@ if (legacy) {
 } else {
   initHome();
 }
+// Updates: the service worker always fetches the newest files. When a new version is published,
+// open screens (e.g. the tablet in the staff room) reload by themselves — unless someone is writing.
+let reloadingForUpdate = false;
 if ('serviceWorker' in navigator && !CONFIG.demo && location.hostname !== '127.0.0.1') {
-  navigator.serviceWorker.register(new URL('../sw.js', import.meta.url)).catch(() => {});
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register(new URL('../sw.js', import.meta.url), { updateViaCache: 'none' }).then((reg) => {
+    setInterval(() => reg.update().catch(() => {}), 15 * 60000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  }).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloadingForUpdate) return;
+    const reload = () => {
+      if ($('#composer').open) return setTimeout(reload, 30000);
+      reloadingForUpdate = true;
+      location.reload();
+    };
+    reload();
+  });
 }
