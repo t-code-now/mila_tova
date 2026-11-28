@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>מילה טובה – כח גדול!</title>
+  <meta name="description" content="לוח פתקים של מילים טובות לכל קבוצה: חדר מורים, צוות, כיתה, משפחה.">
+  <meta name="theme-color" content="#8a5a2b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="מילה טובה">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link id="gfonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&family=Karantina:wght@400;700&display=swap">
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="/vendor/qrcode.js" defer></script>
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+  <!-- ====================================================== HOME -->
+  <main id="home" class="view" hidden>
+    <header class="hero">
+      <div class="hero-notes" aria-hidden="true">
+        <span style="--bg:#efe2ff;--r:-6deg">תודה על העזרה 💜</span>
+        <span style="--bg:#e3f7dc;--r:4deg">יישר כח לכולם!! 💪</span>
+        <span style="--bg:#fff59d;--r:-2deg">את אלופה!!! 🌟</span>
+      </div>
+      <h1 class="logo">מילה טובה <span>– כח גדול!</span></h1>
+      <p class="tagline">לוח פתקים משותף של חיזוקים ומילים טובות.<br>לחדר המורים, לצוות, לכיתה, למשפחה – לכל קבוצה.</p>
+    </header>
+
+    <section class="home-grid">
+      <form id="createForm" class="card" autocomplete="off">
+        <h2>✨ פתיחת לוח חדש</h2>
+        <label>שם הלוח
+          <input name="name" maxlength="60" required placeholder="למשל: חדר מורים – אולפנת הדר">
+        </label>
+        <label>קוד מנהל (4–8 ספרות)
+          <input name="pin" inputmode="numeric" pattern="\d{4,8}" maxlength="8" required placeholder="••••">
+          <small>הקוד מאפשר למחוק פתקים לא מתאימים ולנהל את הלוח. שמרו אותו!</small>
+        </label>
+        <button class="btn primary big" type="submit">פתיחת הלוח 🎉</button>
+      </form>
+
+      <form id="joinForm" class="card" autocomplete="off">
+        <h2>🔗 הצטרפות ללוח קיים</h2>
+        <label>קוד הלוח או קישור
+          <input name="code" required placeholder="למשל: k7m2xq" dir="ltr">
+        </label>
+        <button class="btn big" type="submit">כניסה ללוח</button>
+        <div id="recent" class="recent" hidden>
+          <h3>הלוחות שלי</h3>
+          <ul></ul>
+        </div>
+      </form>
+    </section>
+
+    <section class="how">
+      <div><b>1</b> פותחים לוח לקבוצה ומשתפים קישור או QR</div>
+      <div><b>2</b> כל אחד כותב פתק – בשם או אנונימי – עם צבע, גופן ואימוג׳ים</div>
+      <div><b>3</b> הפתקים מופיעים מיד בכל המסכים. בחצות הלוח מתאפס ליום חדש ☀️</div>
+    </section>
+    <footer class="foot">נבנה באהבה 💛 · אימוג׳ים מונפשים: Noto Emoji (CC BY 4.0)</footer>
+  </main>
+
+  <!-- ====================================================== BOARD -->
+  <main id="board" class="view" hidden>
+    <header class="topbar">
+      <div class="tb-title">
+        <h1 class="logo small">מילה טובה <span>– כח גדול!</span></h1>
+        <div class="tb-sub">
+          <div class="board-name" id="boardName"></div>
+          <div id="dateLine" class="date-line"></div>
+        </div>
+      </div>
+      <div class="tb-info">
+        <span class="chip" id="liveChip" title="מחוברים עכשיו"><i class="dot"></i><span id="onlineCount">0</span></span>
+        <span class="chip" id="countChip" title="פתקים היום">📝 <span id="noteCount">0</span></span>
+        <span class="chip" id="resetChip" title="הלוח מתאפס בחצות">🌙 <span id="resetIn"></span></span>
+      </div>
+      <nav class="tb-actions">
+        <button class="icon-btn" id="shareBtn" title="שיתוף והזמנה"><span>🔗</span><em>שיתוף</em></button>
+        <button class="icon-btn" id="fsBtn" title="מסך מלא"><span>⛶</span><em>מסך מלא</em></button>
+        <button class="icon-btn" id="kioskBtn" title="נעילת מסך תצוגה"><span>🔒</span><em>מצב תצוגה</em></button>
+        <button class="icon-btn" id="adminBtn" title="ניהול"><span>⚙️</span><em>ניהול</em></button>
+        <button class="icon-btn" id="homeBtn" title="לדף הבית"><span>🏠</span><em>בית</em></button>
+      </nav>
+      <button class="icon-btn kiosk-only" id="unlockBtn" title="יציאה ממצב תצוגה"><span>🔐</span></button>
+    </header>
+
+    <div class="banner" id="offlineBanner" hidden>אין חיבור לאינטרנט – מנסים להתחבר מחדש… פתקים שתכתבו יישלחו אוטומטית.</div>
+    <div class="banner admin" id="adminBanner" hidden>מצב ניהול פעיל – אפשר למחוק כל פתק. <button class="link" id="adminOff">יציאה</button></div>
+
+    <section class="cork" id="cork">
+      <div class="notes" id="notes" aria-live="polite"></div>
+      <div class="empty" id="empty" hidden>
+        <div class="empty-note">
+          <p>עוד אין כאן פתקים היום…</p>
+          <p class="big">היו הראשונים לכתוב מילה טובה! 💛</p>
+        </div>
+      </div>
+    </section>
+
+    <aside class="qr-corner" id="qrCorner" hidden>
+      <div class="qr" id="qrCornerCode"></div>
+      <div>סרקו והוסיפו<br>מילה טובה מהטלפון 📱</div>
+    </aside>
+
+    <button class="fab" id="writeBtn"><span>✍️</span> כתבו מילה טובה</button>
+  </main>
+
+  <!-- ====================================================== DIALOGS -->
+  <dialog id="composer" class="sheet composer">
+    <form method="dialog" id="composeForm" autocomplete="off">
+      <header class="sheet-head">
+        <h2>✍️ מילה טובה</h2>
+        <button class="icon-btn close" value="cancel" formnovalidate aria-label="סגירה">✕</button>
+      </header>
+      <div class="compose-body">
+        <div class="preview-wrap">
+          <div class="preview-stage"><article class="note preview" id="preview"></article></div>
+        </div>
+        <div class="compose-fields">
+          <label class="field">למי? <small>(לא חובה)</small>
+            <input name="to" maxlength="40" placeholder="למשל: דוד / צוות שכבה ז׳ / כולם">
+          </label>
+          <label class="field">החיזוק שלי
+            <textarea name="text" rows="4" maxlength="400" required placeholder="כתבו כאן מילה טובה… 💛"></textarea>
+            <span class="counter"><span id="charCount">0</span>/400</span>
+          </label>
+          <div class="quick-emojis" id="quickEmojis" aria-label="אימוג׳ים מהירים"></div>
+          <button type="button" class="btn small" id="moreEmojiBtn">😀 כל האימוג׳ים</button>
+
+          <div class="from-row">
+            <label class="field grow">מאת
+              <input name="from" maxlength="40" placeholder="השם שלי">
+            </label>
+            <label class="toggle"><input type="checkbox" name="anon"> <span>אנונימי 🤫</span></label>
+          </div>
+
+          <div class="tabs" role="tablist">
+            <button type="button" role="tab" class="tab active" data-tab="colors">🎨 צבע</button>
+            <button type="button" role="tab" class="tab" data-tab="fonts">🔤 גופן</button>
+            <button type="button" role="tab" class="tab" data-tab="stickers">🌟 מדבקה</button>
+          </div>
+          <div class="tab-panel" data-panel="colors"><div class="swatches" id="swatches"></div></div>
+          <div class="tab-panel" data-panel="fonts" hidden><div class="font-list" id="fontList"></div></div>
+          <div class="tab-panel" data-panel="stickers" hidden><div class="sticker-list" id="stickerList"></div></div>
+        </div>
+      </div>
+      <footer class="sheet-foot">
+        <button type="button" class="btn" id="clearDraft">ניקוי</button>
+        <button type="submit" class="btn primary big" value="send" id="sendBtn">הדבקה על הלוח 📌</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="emojiDialog" class="sheet emoji-sheet">
+    <header class="sheet-head">
+      <h2>אימוג׳ים</h2>
+      <button class="icon-btn close" data-close aria-label="סגירה">✕</button>
+    </header>
+    <div class="emoji-tabs">
+      <button type="button" class="tab active" data-etab="fav">💛 מומלצים</button>
+      <button type="button" class="tab" data-etab="all">🔎 כל האימוג׳ים</button>
+    </div>
+    <div id="emojiFav" class="emoji-groups"></div>
+    <div id="emojiAll" hidden></div>
+  </dialog>
+
+  <dialog id="noteDialog" class="note-dialog">
+    <div class="note-dialog-inner">
+      <article class="note big" id="bigNote"></article>
+      <div class="note-actions">
+        <button class="btn like" id="likeBtn">❤️ <span>0</span></button>
+        <button class="btn danger" id="deleteBtn" hidden>🗑️ מחיקה</button>
+        <button class="btn" data-close>סגירה</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="shareDialog" class="sheet small-sheet">
+    <header class="sheet-head">
+      <h2>🔗 הזמנת חברים ללוח</h2>
+      <button class="icon-btn close" data-close aria-label="סגירה">✕</button>
+    </header>
+    <div class="share-body">
+      <div class="qr big" id="qrBig"></div>
+      <p>קוד הלוח: <b id="shareCode" dir="ltr"></b></p>
+      <input id="shareLink" readonly dir="ltr">
+      <div class="row">
+        <button class="btn primary" id="copyLink">העתקת קישור</button>
+        <button class="btn" id="nativeShare" hidden>שיתוף…</button>
+        <a class="btn whatsapp" id="waShare" target="_blank" rel="noopener">וואטסאפ</a>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="kioskDialog" class="sheet small-sheet">
+    <form method="dialog" id="kioskForm">
+      <header class="sheet-head">
+        <h2>🔒 מצב תצוגה נעול</h2>
+        <button class="icon-btn close" value="cancel" formnovalidate aria-label="סגירה">✕</button>
+      </header>
+      <div class="kiosk-body">
+        <p>למסך קבוע בחדר המורים (טאבלט / מחשב / טלוויזיה):</p>
+        <ul class="checks">
+          <li>מסך מלא, והמסך לא נכבה</li>
+          <li>הכפתורים לניהול מוסתרים – אפשר רק לכתוב פתקים</li>
+          <li>אזהרה לפני סגירה / רענון / חזרה אחורה</li>
+          <li>אחרי הפעלה מחדש – הלוח נפתח שוב לבד במצב תצוגה</li>
+          <li>קוד QR בפינה כדי להוסיף מהטלפון</li>
+        </ul>
+        <label class="field">בחרו קוד לשחרור הנעילה (4 ספרות ומעלה)
+          <input name="pin" inputmode="numeric" pattern="\d{4,8}" maxlength="8" required placeholder="••••">
+        </label>
+        <p class="hint">💡 לנעילה מלאה של הטאבלט: באייפד – “גישה מודרכת” (Guided Access), באנדרואיד – “הצמדת אפליקציה” (App pinning).</p>
+      </div>
+      <footer class="sheet-foot"><button class="btn primary big" value="ok">הפעלת מצב תצוגה</button></footer>
+    </form>
+  </dialog>
+
+  <dialog id="pinDialog" class="sheet small-sheet">
+    <form method="dialog" id="pinForm">
+      <header class="sheet-head">
+        <h2 id="pinTitle">הקלדת קוד</h2>
+        <button class="icon-btn close" value="cancel" formnovalidate aria-label="סגירה">✕</button>
+      </header>
+      <div class="kiosk-body">
+        <p id="pinText"></p>
+        <input name="pin" class="pin-input" inputmode="numeric" maxlength="8" required autocomplete="off" placeholder="••••">
+        <p class="error" id="pinError" hidden></p>
+      </div>
+      <footer class="sheet-foot"><button class="btn primary big" value="ok">אישור</button></footer>
+    </form>
+  </dialog>
+
+  <dialog id="adminDialog" class="sheet small-sheet">
+    <header class="sheet-head">
+      <h2>⚙️ ניהול הלוח</h2>
+      <button class="icon-btn close" data-close aria-label="סגירה">✕</button>
+    </header>
+    <div class="kiosk-body">
+      <label class="field">שם הלוח
+        <input id="renameInput" maxlength="60">
+      </label>
+      <button class="btn" id="renameBtn">שמירת שם</button>
+      <hr>
+      <p>לחיצה על פתק ← “מחיקה” כדי להסיר פתק לא מתאים.</p>
+      <button class="btn danger" id="clearBoardBtn">ניקוי כל הלוח עכשיו</button>
+      <p class="hint">הלוח מתאפס אוטומטית בכל לילה ב־00:00.</p>
+    </div>
+  </dialog>
+
+  <dialog id="confirmDialog" class="sheet small-sheet">
+    <form method="dialog">
+      <div class="kiosk-body"><p id="confirmText"></p></div>
+      <footer class="sheet-foot">
+        <button class="btn" value="no">ביטול</button>
+        <button class="btn danger" value="yes" id="confirmYes">כן</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <button class="fs-return" id="fsReturn" hidden>⛶ חזרה למסך מלא</button>
+  <div class="toasts" id="toasts" aria-live="assertive"></div>
+</body>
+</html>
