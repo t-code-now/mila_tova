@@ -70,7 +70,7 @@ export const GOOGLE_FONTS_URL =
   '&family=Karantina:wght@400;700&family=Amatic+SC:wght@400;700&family=Solitreo&family=Varela+Round' +
   '&family=Secular+One&family=Suez+One&family=Fredoka:wght@400;600&family=Heebo:wght@400;700' +
   '&family=Miriam+Libre:wght@400;700&family=Frank+Ruhl+Libre:wght@400;700&family=David+Libre:wght@400;700' +
-  '&family=Bona+Nova:wght@400;700&family=Noto+Rashi+Hebrew:wght@400;700&display=swap';
+  '&family=Bona+Nova:wght@400;700&family=Noto+Rashi+Hebrew:wght@400;700&family=Noto+Color+Emoji&display=swap';
 
 // One-tap emojis shown above the text box.
 export const QUICK_EMOJIS = [

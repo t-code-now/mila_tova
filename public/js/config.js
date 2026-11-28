@@ -1,8 +1,7 @@
 // Which data layer the app uses:
-//   'server'   – the Node.js server in this repo (server.js)
-//   'local'    – preview/demo: everything stays in this browser (tabs sync with each other)
-//   'firebase' – GitHub Pages + Firebase (coming next)
+//   'local'    – preview: everything stays in this browser (tabs of the same browser sync live)
+//   'firebase' – GitHub Pages + Firebase: real sync between all devices (next step)
 export const CONFIG = {
-  backend: 'server',
-  demo: false,
+  backend: 'local',
+  demo: true, // show the sample board, sample manager (demo / 123456) and the preview ribbon
 };

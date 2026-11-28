@@ -70,19 +70,26 @@ export function cleanSticker(v) {
   return /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(v) ? v : '';
 }
 
-// Validates a note the same way the server does and adds the random look (tilt, pin).
-export function buildNote(payload) {
+// The parts of a note its author chooses (validated like the server would).
+export function cleanNoteFields(payload) {
   const text = cleanText(payload.text, LIMITS.text, true);
   if (!text) throw new BackendError(400, 'הפתק ריק');
   return {
-    id: randomId(10),
-    clientId: typeof payload.clientId === 'string' ? payload.clientId.slice(0, 64) : '',
     text,
     to: cleanText(payload.to, LIMITS.person),
     from: cleanText(payload.from, LIMITS.person),
     color: COLOR_IDS.has(payload.color) ? payload.color : COLORS[0].id,
     font: FONT_IDS.has(payload.font) ? payload.font : FONTS[0].id,
     sticker: cleanSticker(payload.sticker),
+  };
+}
+
+// A new note: the author's fields plus a random look (tilt, pin or tape).
+export function buildNote(payload) {
+  return {
+    id: randomId(10),
+    clientId: typeof payload.clientId === 'string' ? payload.clientId.slice(0, 64) : '',
+    ...cleanNoteFields(payload),
     rot: Math.round((Math.random() * 8 - 4) * 10) / 10,
     pin: Math.random() < 0.5 ? 'pin' : 'tape',
     pinColor: PIN_COLORS[Math.floor(Math.random() * PIN_COLORS.length)],

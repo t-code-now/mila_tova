@@ -56,6 +56,7 @@ const boardHref = (id) => `#b-${id}`;
 function go(id) {
   location.hash = id ? `b-${id}` : 'home';
 }
+function goManage() { location.hash = 'admin'; }
 window.addEventListener('hashchange', () => location.reload());
 
 // Animated emoji (Google Noto, CC BY 4.0) with a fallback to the plain emoji.
@@ -66,6 +67,7 @@ function stickerNode(emoji, cls = 'note-sticker') {
   span.className = cls;
   if (!emoji) return span;
   const codes = [notoCode(emoji), notoCode(emoji.replace(/️/g, ''))].filter((c, i, a) => a.indexOf(c) === i && !badSticker.has(c));
+  span.classList.add('emj');
   if (!codes.length) { span.textContent = emoji; return span; }
   const img = new Image();
   img.alt = emoji;
@@ -83,13 +85,41 @@ function stickerNode(emoji, cls = 'note-sticker') {
   return span;
 }
 
-const rtf = new Intl.RelativeTimeFormat('he', { numeric: 'auto' });
+// Emoji are drawn with one emoji font everywhere (picker, text box, note, sticker),
+// so what you pick is exactly what appears on the note.
+const EMOJI_RE = /\p{Extended_Pictographic}|\p{Regional_Indicator}|⃣/u;
+const segmenter = Intl.Segmenter ? new Intl.Segmenter('he', { granularity: 'grapheme' }) : null;
+function graphemes(text) {
+  if (segmenter) return [...segmenter.segment(text)].map((x) => x.segment);
+  return text.match(/(?:\p{Regional_Indicator}{2}|\p{Extended_Pictographic}(?:\p{Emoji_Modifier}|️|‍\p{Extended_Pictographic})*|[\s\S])/gu) || [];
+}
+function setRichText(el, text) {
+  el.replaceChildren();
+  let buf = '';
+  let emj = null;
+  const flush = () => { if (buf) { el.append(buf); buf = ''; } };
+  for (const g of graphemes(text)) {
+    if (EMOJI_RE.test(g)) {
+      flush();
+      if (!emj) { emj = document.createElement('span'); emj.className = 'emj'; el.append(emj); }
+      emj.textContent += g;
+    } else {
+      emj = null;
+      buf += g;
+    }
+  }
+  flush();
+}
+
 function timeAgo(t) {
-  const s = Math.round((Date.now() - t) / 1000);
-  if (s < 60) return 'עכשיו';
-  const m = Math.round(s / 60);
-  if (m < 60) return rtf.format(-m, 'minute');
-  return rtf.format(-Math.round(m / 60), 'hour');
+  const m = Math.floor((Date.now() - t) / 60000);
+  if (m < 1) return 'עכשיו';
+  if (m === 1) return 'לפני דקה';
+  if (m < 60) return `לפני ${m} דק׳`;
+  const h = Math.floor(m / 60);
+  if (h === 1) return 'לפני שעה';
+  if (h === 2) return 'לפני שעתיים';
+  return `לפני ${h} שעות`;
 }
 
 // ================================================================ notes
@@ -123,24 +153,25 @@ function fillNote(el, n) {
   if (n.to) {
     const to = document.createElement('div');
     to.className = 'note-to';
-    to.textContent = (/^[֐-׿]/.test(n.to) ? 'ל' : 'ל־') + n.to;
+    setRichText(to, (/^[\u0590-\u05FF]/.test(n.to) ? 'ל' : 'ל־') + n.to);
     body.append(to);
   }
   const p = document.createElement('p');
   p.className = 'note-text';
   const inner = document.createElement('span');
-  inner.textContent = n.text || ' ';
+  setRichText(inner, n.text || ' ');
   p.append(inner);
   body.append(p);
   const from = document.createElement('div');
   from.className = 'note-from';
-  from.textContent = n.from ? `— ${n.from}` : '— מישהו שמעריך אותך 💛';
+  setRichText(from, n.from ? `— ${n.from}` : '— מישהו שמעריך אותך 💛');
   body.append(from);
   if (n.createdAt) {
     const meta = document.createElement('div');
     meta.className = 'note-meta';
     meta.innerHTML = '<span class="note-time"></span><span class="note-likes"></span>';
-    meta.firstChild.textContent = timeAgo(n.createdAt);
+    meta.firstChild.textContent = timeAgo(n.createdAt) + (n.editedAt ? ' · נערך' : '');
+    meta.firstChild.dataset.edited = n.editedAt ? '1' : '';
     meta.firstChild.dataset.t = n.createdAt;
     meta.lastChild.textContent = n.likes ? `❤️ ${n.likes}` : '';
     body.append(meta);
@@ -154,7 +185,7 @@ function markFit(el) {
 }
 
 // ================================================================ routing
-const views = { home: $('#home'), board: $('#board') };
+const views = { home: $('#home'), board: $('#board'), manage: $('#manage') };
 function show(v) {
   for (const [k, el] of Object.entries(views)) el.hidden = k !== v;
 }
@@ -187,27 +218,13 @@ function initHome() {
       ul.append(li);
     }
   }
-  $('#createForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.target);
-    const btn = $('button[type=submit]', e.target);
-    btn.disabled = true;
-    try {
-      const b = await backend.createBoard({ name: fd.get('name'), pin: fd.get('pin'), tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
-      session.set(`mt:admin:${b.id}`, fd.get('pin'));
-      rememberBoard(b);
-      store.set('mt:justCreated', b.id);
-      go(b.id);
-    } catch (err) {
-      toast(err.message, { error: true });
-      btn.disabled = false;
-    }
-  });
+  $('#toManage').addEventListener('click', goManage);
   $('#joinForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const v = new FormData(e.target).get('code').trim();
-    const mm = v.match(/[/#]b[/-]([a-z0-9]+)/i) || v.match(/^([a-z0-9]{4,12})$/i);
+    const mm = v.match(/[/#]b[/-]([a-z0-9]+)(?:-(\d{4,8}))?/i) || v.match(/^([a-z0-9]{4,12})$/i);
     if (!mm) return toast('קוד לא תקין', { error: true });
+    if (mm[2]) store.set(`mt:access:${mm[1].toLowerCase()}`, mm[2]);
     go(mm[1].toLowerCase());
   });
 }
@@ -219,7 +236,10 @@ let es = null;
 let resetAt = 0;
 let openNoteId = null;
 
-function adminPin() { return board && session.get(`mt:admin:${board.id}`); }
+let isAdmin = false; // the signed-in manager owns this board
+function mgr() { return store.get('mt:mgr', null); }
+function accessCode(id = board?.id) { return store.get(`mt:access:${id}`, ''); }
+function opts(id = board?.id) { return { accessCode: accessCode(id), cred: mgr() }; }
 function mine() { return new Set(store.get(`mt:mine:${board.id}:${board.day}`, [])); }
 function addMine(id) {
   const s = mine();
@@ -232,8 +252,26 @@ async function initBoard(id) {
   show('board');
   setupBoardUi();
   try {
-    board = await backend.getBoard(id);
+    board = await backend.getBoard(id, opts(id));
   } catch (e) {
+    if (e.needCode) {
+      const code = await promptPin({
+        title: '🔑 קוד כניסה ללוח',
+        text: 'הלוח הזה נעול בקוד. הקלידו את הקוד שקיבלתם ממנהל/ת הלוח',
+        verify: async (p) => {
+          try {
+            await backend.getBoard(id, { accessCode: p });
+            return true;
+          } catch (err) {
+            if (err.needCode) return false;
+            throw err;
+          }
+        },
+      });
+      if (!code) { go(null); return; }
+      store.set(`mt:access:${id}`, code);
+      return initBoard(id);
+    }
     if (e.status === 404) {
       forgetBoard(id);
       if (store.get('mt:kiosk')?.board === id) store.del('mt:kiosk');
@@ -247,14 +285,11 @@ async function initBoard(id) {
     return;
   }
   rememberBoard(board);
+  isAdmin = await backend.isOwner(mgr(), board.id);
   renderBoardMeta();
   renderAll(board.notes, false);
   connect();
   if (store.get('mt:kiosk')?.board === board.id) applyKiosk();
-  if (store.get('mt:justCreated') === board.id) {
-    store.del('mt:justCreated');
-    setTimeout(openShare, 400);
-  }
   setAdminUi();
   flushOutbox();
 }
@@ -269,6 +304,8 @@ function renderBoardMeta() {
   try { heb = new Intl.DateTimeFormat('he-IL-u-ca-hebrew', { day: 'numeric', month: 'long', timeZone: tz }).format(d); } catch { /* old browser */ }
   $('#dateLine').textContent = heb ? `${greg} · ${heb}` : greg;
   resetAt = Date.now() + board.msUntilReset;
+  document.body.classList.toggle('board-locked', !!board.locked);
+  $('#lockedBanner').hidden = !board.locked;
   $('#onlineCount').textContent = board.online || 1;
   updateCountdown();
 }
@@ -281,7 +318,7 @@ function updateCountdown() {
 }
 setInterval(() => {
   updateCountdown();
-  for (const t of $$('.note-time')) t.textContent = timeAgo(+t.dataset.t);
+  for (const t of $$('.note-time')) t.textContent = timeAgo(+t.dataset.t) + (t.dataset.edited ? ' · נערך' : '');
 }, 30000);
 
 function updateCount() {
@@ -319,6 +356,16 @@ function addNote(n, { highlight = false } = {}) {
   updateCount();
   if (highlight || document.body.classList.contains('kiosk')) {
     if (window.scrollY > 200) window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+}
+function updateNoteEl(n) {
+  const rec = notes.get(n.id);
+  if (!rec) return;
+  rec.data = n;
+  fillNote(rec.el, n);
+  if (openNoteId === n.id) {
+    fillNote($('#bigNote'), { ...n, rot: -1 });
+    requestAnimationFrame(() => markFit($('#bigNote')));
   }
 }
 function removeNote(id) {
@@ -368,7 +415,21 @@ function connect() {
     delete: (d) => removeNote(d.id),
     like: (d) => updateLikes(d.id, d.likes),
     presence: (d) => { $('#onlineCount').textContent = d.online; },
-    board: (d) => { board.name = d.name; renderBoardMeta(); },
+    update: (n) => updateNoteEl(n),
+    board: (d) => {
+      const wasLocked = board.locked;
+      Object.assign(board, d);
+      renderBoardMeta();
+      if (wasLocked !== board.locked) toast(board.locked ? '🔒 הלוח ננעל לכתיבה' : '🔓 הלוח פתוח לכתיבה');
+      if (board.locked && $('#composer').open && !isAdmin) $('#composer').close();
+    },
+    gone() {
+      if (store.get('mt:kiosk')?.board === board.id) store.del('mt:kiosk');
+      forgetBoard(board.id);
+      document.body.classList.remove('kiosk');
+      toast('הלוח הזה נמחק על ידי המנהל/ת', { error: true, ms: 5000 });
+      setTimeout(() => go(null), 2500);
+    },
     reset(d) {
       const newDay = d.day !== board.day;
       board.day = d.day;
@@ -383,7 +444,7 @@ function connect() {
 }
 async function resync() {
   try {
-    const b = await backend.getBoard(board.id);
+    const b = await backend.getBoard(board.id, opts());
     board = b;
     renderBoardMeta();
     renderAll(b.notes, true);
@@ -404,7 +465,7 @@ async function flushOutbox() {
     for (const item of outbox()) {
       if (item.board !== board.id) continue;
       try {
-        const n = await backend.addNote(item.board, item.payload);
+        const n = await backend.addNote(item.board, item.payload, opts(item.board));
         addMine(n.id);
         addNote(n);
         store.set('mt:outbox', outbox().filter((x) => x.payload.clientId !== item.payload.clientId));
@@ -430,7 +491,9 @@ let draft = { ...defaultDraft(), ...store.get(DRAFT_KEY, {}) };
 let emojiTarget = 'text';
 let lastCaret = null;
 
-function saveDraft() { store.set(DRAFT_KEY, draft); }
+let editingId = null; // id of the note being edited (only its author can)
+let savedDraft = null;
+function saveDraft() { if (!editingId) store.set(DRAFT_KEY, draft); }
 function renderPreview() {
   fillNote($('#preview'), {
     text: draft.text || 'כאן תופיע המילה הטובה שלכם… ✨',
@@ -567,13 +630,52 @@ function buildComposer() {
 }
 
 function openComposer() {
+  if (board.locked && !isAdmin) return toast('🔒 הלוח נעול לכתיבה כרגע', { error: true });
   buildComposer();
+  $('#composer h2').textContent = editingId ? '✏️ עריכת הפתק' : '✍️ מילה טובה';
+  $('#sendBtn').textContent = editingId ? 'שמירת השינויים ✔️' : 'הדבקה על הלוח 📌';
   syncFormFromDraft();
   renderPreview();
   lastCaret = null;
   $('#composer').showModal();
   if (matchMedia('(pointer: fine)').matches) $('#composeForm').text.focus();
   touchIdle();
+}
+
+function editNote(id) {
+  const rec = notes.get(id);
+  if (!rec) return;
+  const n = rec.data;
+  $('#noteDialog').close();
+  savedDraft = draft;
+  editingId = id;
+  draft = { text: n.text, to: n.to || '', from: n.from || savedDraft.from || '', anon: !n.from, color: n.color, font: n.font, sticker: n.sticker || '' };
+  openComposer();
+}
+function endEditing() {
+  if (!editingId) return;
+  editingId = null;
+  draft = savedDraft;
+  savedDraft = null;
+}
+async function saveEdit() {
+  const id = editingId;
+  const btn = $('#sendBtn');
+  btn.disabled = true;
+  try {
+    const n = await backend.updateNote(board.id, id, {
+      text: draft.text.trim(), to: draft.to.trim(), from: draft.anon ? '' : draft.from.trim(),
+      color: draft.color, font: draft.font, sticker: draft.sticker,
+    }, { authorToken: token, ...opts() });
+    $('#composer').close();
+    updateNoteEl(n);
+    notes.get(n.id)?.el.classList.add('highlight');
+    toast('✔️ הפתק עודכן');
+  } catch (e) {
+    toast(e.message, { error: true });
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 async function sendNote() {
@@ -583,6 +685,7 @@ async function sendNote() {
     $('#composeForm').text.focus();
     return;
   }
+  if (editingId) return saveEdit();
   const payload = {
     clientId: uid(), authorToken: token, text,
     to: draft.to.trim(), from: draft.anon ? '' : draft.from.trim(),
@@ -600,7 +703,7 @@ async function sendNote() {
     $('#composer').close();
   };
   try {
-    const n = await backend.addNote(board.id, payload);
+    const n = await backend.addNote(board.id, payload, opts());
     store.set('mt:outbox', outbox().filter((x) => x.payload.clientId !== payload.clientId));
     addMine(n.id);
     clearSent();
@@ -674,6 +777,7 @@ function buildEmojiDialog() {
         try {
           const { Picker } = await import(new URL('../vendor/emoji-picker-element/index.js', import.meta.url).href);
           const picker = new Picker({ dataSource: new URL('../vendor/emoji-data.json', import.meta.url).href, locale: 'en', i18n: HE_I18N });
+          picker.dir = 'rtl';
           picker.addEventListener('emoji-click', (ev) => pickEmoji(ev.detail.unicode));
           $('#emojiAll').append(picker);
         } catch {
@@ -701,7 +805,8 @@ function openNote(id) {
   const liked = likedSet().has(id);
   $('#likeBtn').classList.toggle('liked', liked);
   $('#likeBtn span').textContent = rec.data.likes || 0;
-  $('#deleteBtn').hidden = !(mine().has(id) || adminPin());
+  $('#deleteBtn').hidden = !(mine().has(id) || isAdmin);
+  $('#editBtn').hidden = !mine().has(id) || !!board.locked;
   $('#noteDialog').showModal();
   requestAnimationFrame(() => markFit(big));
 }
@@ -712,7 +817,7 @@ async function likeOpenNote() {
   void btn.offsetWidth;
   btn.classList.add('bump');
   try {
-    const r = await backend.toggleLike(board.id, id, token);
+    const r = await backend.toggleLike(board.id, id, token, opts());
     const s = likedSet();
     if (r.liked) s.add(id); else s.delete(id);
     store.set(`mt:liked:${board.id}:${board.day}`, [...s]);
@@ -726,7 +831,7 @@ async function deleteOpenNote() {
   const id = openNoteId;
   if (!(await confirmBox('למחוק את הפתק הזה? אי אפשר לבטל.', 'כן, למחוק'))) return;
   try {
-    await backend.deleteNote(board.id, id, { authorToken: token, adminPin: adminPin() });
+    await backend.deleteNote(board.id, id, { authorToken: token, cred: mgr() });
     $('#noteDialog').close();
     removeNote(id);
     toast('הפתק נמחק');
@@ -785,33 +890,35 @@ function qrSvg(text) {
   q.make();
   return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
 }
-function boardLink() { return `${location.origin}${location.pathname}#b-${board.id}`; }
-function openShare() {
-  const link = boardLink();
+// The link includes the board's entry code (when this device knows it), so a QR scan just works.
+function boardLink(b = board) {
+  const code = b.hasCode ? accessCode(b.id) : '';
+  return `${location.origin}${location.pathname}#b-${b.id}${code ? `-${code}` : ''}`;
+}
+let shareTarget = null;
+function openShare(b = board) {
+  shareTarget = b;
+  const link = boardLink(b);
   $('#qrBig').innerHTML = qrSvg(link);
-  $('#shareCode').textContent = board.id;
+  $('#shareCode').textContent = b.id;
   $('#shareLink').value = link;
+  $('#shareCodeNote').hidden = !(b.hasCode && accessCode(b.id));
   $('#nativeShare').hidden = !navigator.share;
-  $('#waShare').href = `https://wa.me/?text=${encodeURIComponent(`💛 מילה טובה – כח גדול!\nבואו לכתוב מילה טובה ללוח "${board.name}":\n${link}`)}`;
+  $('#waShare').href = `https://wa.me/?text=${encodeURIComponent(`💛 מילה טובה – כח גדול!\nבואו לכתוב מילה טובה ללוח "${b.name}":\n${link}`)}`;
   $('#shareDialog').showModal();
 }
 
-// ---------------------------------------------------------------- admin
+// ---------------------------------------------------------------- board admin (owner only)
 function setAdminUi() {
-  $('#adminBanner').hidden = !adminPin();
+  $('#adminBanner').hidden = !isAdmin;
 }
-async function openAdmin() {
-  if (!adminPin()) {
-    const pin = await promptPin({
-      title: '⚙️ כניסת מנהל',
-      text: 'הקלידו את קוד המנהל שנבחר בפתיחת הלוח',
-      verify: (p) => backend.checkAdmin(board.id, p),
-    });
-    if (!pin) return;
-    session.set(`mt:admin:${board.id}`, pin);
-    setAdminUi();
+function openAdmin() {
+  if (!isAdmin) {
+    if (mgr()) toast('הלוח הזה שייך למנהל/ת אחר/ת', { error: true });
+    else goManage();
+    return;
   }
-  $('#renameInput').value = board.name;
+  $('#lockToggle').textContent = board.locked ? '🔓 פתיחת הלוח לכתיבה' : '🔒 נעילת הלוח לכתיבה';
   $('#adminDialog').showModal();
 }
 
@@ -862,7 +969,7 @@ async function unlockKiosk() {
     title: '🔐 יציאה ממצב תצוגה',
     text: 'הקלידו את קוד הנעילה של המסך',
     verify: async (p) => {
-      if (localHash(p) === k.pin || (adminPin() && p === adminPin())) return true;
+      if (localHash(p) === k.pin) return true;
       if (++unlockFails >= 5) { unlockFails = 0; unlockBlockedUntil = Date.now() + 60000; $('#pinDialog').close(); }
       return false;
     },
@@ -958,6 +1065,8 @@ function setupBoardUi() {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('note')) { e.preventDefault(); openNote(e.target.dataset.id); }
   });
   $('#likeBtn').addEventListener('click', likeOpenNote);
+  $('#editBtn').addEventListener('click', () => editNote(openNoteId));
+  $('#composer').addEventListener('close', endEditing);
   $('#deleteBtn').addEventListener('click', deleteOpenNote);
   $('#noteDialog').addEventListener('close', () => { openNoteId = null; });
   $('#shareBtn').addEventListener('click', openShare);
@@ -967,7 +1076,7 @@ function setupBoardUi() {
   $('#fsReturn').addEventListener('click', () => { enterFullscreen(); requestWakeLock(); $('#fsReturn').hidden = true; });
   $('#copyLink').addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText(boardLink());
+      await navigator.clipboard.writeText(boardLink(shareTarget));
     } catch {
       $('#shareLink').select();
       document.execCommand('copy');
@@ -975,7 +1084,7 @@ function setupBoardUi() {
     toast('הקישור הועתק 📋');
   });
   $('#nativeShare').addEventListener('click', () => {
-    navigator.share({ title: 'מילה טובה – כח גדול!', text: `בואו לכתוב מילה טובה ללוח "${board.name}"`, url: boardLink() }).catch(() => {});
+    navigator.share({ title: 'מילה טובה – כח גדול!', text: `בואו לכתוב מילה טובה ללוח "${shareTarget.name}"`, url: boardLink(shareTarget) }).catch(() => {});
   });
   $('#kioskBtn').addEventListener('click', () => {
     $('#kioskForm').pin.value = '';
@@ -993,20 +1102,18 @@ function setupBoardUi() {
   });
   $('#unlockBtn').addEventListener('click', unlockKiosk);
   $('#adminBtn').addEventListener('click', openAdmin);
-  $('#adminOff').addEventListener('click', () => { session.del(`mt:admin:${board.id}`); setAdminUi(); });
-  $('#renameBtn').addEventListener('click', async () => {
+  $('#adminOff').addEventListener('click', goManage);
+  $('#toDashBtn').addEventListener('click', goManage);
+  $('#lockToggle').addEventListener('click', async () => {
     try {
-      const b = await backend.renameBoard(board.id, adminPin(), $('#renameInput').value);
-      board.name = b.name;
-      renderBoardMeta();
-      rememberBoard(board);
-      toast('השם נשמר ✔️');
+      await backend.updateBoard(mgr(), board.id, { locked: !board.locked });
+      $('#adminDialog').close();
     } catch (e) { toast(e.message, { error: true }); }
   });
   $('#clearBoardBtn').addEventListener('click', async () => {
     if (!(await confirmBox('לנקות את כל הפתקים של היום מהלוח? אי אפשר לבטל.', 'כן, לנקות הכל'))) return;
     try {
-      await backend.clearBoard(board.id, adminPin());
+      await backend.clearBoard(mgr(), board.id);
       $('#adminDialog').close();
     } catch (e) { toast(e.message, { error: true }); }
   });
@@ -1029,11 +1136,193 @@ function debounce(fn, ms) {
   return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
 }
 
+// ================================================================ manager page (#admin)
+// Every group gets its own manager: sign up once, then create, lock, share and delete boards.
+function askText({ title, text, value = '', placeholder = '', numeric = false, extra = '' }) {
+  const d = $('#askDialog');
+  const f = $('#askForm');
+  $('#askTitle').textContent = title;
+  $('#askText').textContent = text;
+  f.val.value = value;
+  f.val.placeholder = placeholder;
+  f.val.inputMode = numeric ? 'numeric' : 'text';
+  f.val.dir = numeric ? 'ltr' : 'rtl';
+  $('#askExtra').hidden = !extra;
+  $('#askExtra').textContent = extra;
+  d.returnValue = '';
+  d.showModal();
+  f.val.focus();
+  return new Promise((resolve) => d.addEventListener('close', () => {
+    if (d.returnValue === 'ok') resolve(f.val.value.trim());
+    else if (d.returnValue === 'extra') resolve('');
+    else resolve(null);
+  }, { once: true }));
+}
+
+let manageBoards = [];
+function initManage() {
+  show('manage');
+  document.title = 'ניהול הלוחות · מילה טובה';
+  let mode = 'login';
+  const setMode = (m) => {
+    mode = m;
+    for (const t of $$('[data-auth]')) t.classList.toggle('active', t.dataset.auth === m);
+    $('#authSubmit').textContent = m === 'login' ? 'כניסה' : 'יצירת חשבון מנהל';
+    $('#authForm').pass.autocomplete = m === 'login' ? 'current-password' : 'new-password';
+    $('#authHint').textContent = m === 'login'
+      ? 'אין לכם עדיין חשבון? עברו ל״הרשמה״ – זה לוקח 10 שניות.'
+      : 'בחרו שם משתמש וסיסמה (לפחות 6 תווים). שמרו אותם – איתם מנהלים את כל הלוחות שלכם.';
+  };
+  for (const t of $$('[data-auth]')) t.addEventListener('click', () => setMode(t.dataset.auth));
+  setMode('login');
+  if (CONFIG.demo) $('#authHint').textContent = 'בתצוגה המקדימה אפשר להיכנס עם: משתמש demo, סיסמה 123456 – או להירשם חדש.';
+
+  $('#authForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const btn = $('#authSubmit');
+    btn.disabled = true;
+    try {
+      const cred = mode === 'login'
+        ? await backend.loginManager(f.user.value.trim(), f.pass.value)
+        : await backend.registerManager(f.user.value.trim(), f.pass.value);
+      store.set('mt:mgr', cred);
+      f.pass.value = '';
+      toast(mode === 'login' ? `שלום ${cred.user} 👋` : 'החשבון נוצר! עכשיו צרו את הלוח הראשון 🎉');
+      showDash();
+    } catch (err) {
+      toast(err.message, { error: true });
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  $('#logoutBtn').addEventListener('click', () => {
+    store.del('mt:mgr');
+    $('#dash').hidden = true;
+    $('#mgrUser').hidden = true;
+    $('#authBox').hidden = false;
+  });
+  $('#newBoardForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const code = f.code.value.trim();
+    try {
+      const b = await backend.createBoard(mgr(), { name: f.name.value, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, accessCode: code });
+      if (code) store.set(`mt:access:${b.id}`, code);
+      f.reset();
+      toast(`✨ הלוח "${b.name}" נוצר`);
+      await loadBoards();
+      openShare(b);
+    } catch (err) { toast(err.message, { error: true }); }
+  });
+  if (mgr()) showDash();
+}
+
+async function showDash() {
+  $('#authBox').hidden = true;
+  $('#dash').hidden = false;
+  $('#mgrUser').hidden = false;
+  $('#mgrName').textContent = mgr().user;
+  await loadBoards();
+}
+
+async function loadBoards() {
+  try {
+    manageBoards = await backend.listBoards(mgr());
+  } catch (e) {
+    if (e.status === 401) { store.del('mt:mgr'); location.reload(); return; }
+    toast(e.message, { error: true });
+    return;
+  }
+  const list = $('#boardList');
+  list.replaceChildren();
+  $('#dashEmpty').hidden = manageBoards.length > 0;
+  $('#boardCount').textContent = manageBoards.length ? `(${manageBoards.length})` : '';
+  for (const b of manageBoards) list.append(boardCard(b));
+}
+
+function boardCard(b) {
+  const card = document.createElement('article');
+  card.className = 'bcard' + (b.locked ? ' is-locked' : '');
+  const code = accessCode(b.id);
+  card.innerHTML = `
+    <div class="bcard-head"><h3></h3><code dir="ltr"></code></div>
+    <div class="bcard-chips">
+      <span class="chip2 ${b.locked ? 'warn' : 'ok'}">${b.locked ? '🔒 נעול לכתיבה' : '✍️ פתוח לכתיבה'}</span>
+      <span class="chip2">${b.hasCode ? '🔑 כניסה עם קוד' : '🌍 כניסה חופשית'}</span>
+      <span class="chip2">📝 ${b.noteCount} פתקים היום</span>
+    </div>
+    <div class="bcard-actions">
+      <a class="btn small primary" data-act="open">פתיחת הלוח</a>
+      <button class="btn small" data-act="share">🔗 שיתוף / QR</button>
+      <button class="btn small" data-act="lock">${b.locked ? '🔓 פתיחה לכתיבה' : '🔒 נעילה לכתיבה'}</button>
+      <button class="btn small" data-act="code">🔑 ${b.hasCode ? 'שינוי/הסרת קוד' : 'הוספת קוד כניסה'}</button>
+      <button class="btn small" data-act="rename">✏️ שינוי שם</button>
+      <button class="btn small" data-act="clear">🧹 ניקוי פתקים</button>
+      <button class="btn small danger" data-act="delete">🗑️ מחיקת הלוח</button>
+    </div>`;
+  $('h3', card).textContent = b.name;
+  $('code', card).textContent = b.id;
+  if (b.hasCode && code) $('.bcard-chips', card).children[1].textContent = `🔑 קוד כניסה: ${code}`;
+  $('[data-act=open]', card).href = boardHref(b.id);
+  card.addEventListener('click', async (e) => {
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (!act || act === 'open') return;
+    const cred = mgr();
+    try {
+      if (act === 'share') {
+        if (b.hasCode && !accessCode(b.id)) toast('הקישור לא כולל את קוד הכניסה – שלחו אותו בנפרד, או קבעו קוד מחדש', { ms: 5000 });
+        openShare(b);
+        return;
+      }
+      if (act === 'lock') {
+        await backend.updateBoard(cred, b.id, { locked: !b.locked });
+        toast(b.locked ? '🔓 הלוח פתוח לכתיבה' : '🔒 הלוח נעול לכתיבה – אפשר לצפות אבל לא להוסיף');
+      }
+      if (act === 'code') {
+        const v = await askText({
+          title: '🔑 קוד כניסה ללוח',
+          text: 'עם קוד, רק מי שיודע אותו (או סורק את ה-QR) יכול לראות ולכתוב בלוח. 4–8 ספרות.',
+          numeric: true, placeholder: 'למשל 2580', extra: b.hasCode ? 'הסרת הקוד' : '',
+        });
+        if (v === null) return;
+        await backend.updateBoard(cred, b.id, { accessCode: v });
+        if (v) store.set(`mt:access:${b.id}`, v); else store.del(`mt:access:${b.id}`);
+        toast(v ? `🔑 קוד הכניסה נקבע: ${v}` : '🌍 הקוד הוסר – הכניסה חופשית');
+      }
+      if (act === 'rename') {
+        const v = await askText({ title: '✏️ שם הלוח', text: 'השם מופיע בראש הלוח אצל כולם.', value: b.name });
+        if (!v) return;
+        await backend.updateBoard(cred, b.id, { name: v });
+      }
+      if (act === 'clear') {
+        if (!(await confirmBox(`לנקות את כל הפתקים של היום מהלוח "${b.name}"?`, 'כן, לנקות'))) return;
+        await backend.clearBoard(cred, b.id);
+        toast('🧹 הלוח נוקה');
+      }
+      if (act === 'delete') {
+        if (!(await confirmBox(`למחוק לגמרי את הלוח "${b.name}"? הקישור יפסיק לעבוד ואי אפשר לבטל.`, 'כן, למחוק את הלוח'))) return;
+        await backend.deleteBoard(cred, b.id);
+        forgetBoard(b.id);
+        toast('🗑️ הלוח נמחק');
+      }
+      await loadBoards();
+    } catch (err) {
+      toast(err.message, { error: true });
+    }
+  });
+  return card;
+}
+
 // ================================================================ start
 const kiosk = store.get('mt:kiosk', null);
 const legacy = location.pathname.match(/\/b\/([a-z0-9]+)\/?$/i); // old /b/<id> links
-const hashBoard = location.hash.match(/^#b-([a-z0-9]+)$/i);
+const hashBoard = location.hash.match(/^#b-([a-z0-9]+)(?:-(\d{4,8}))?$/i);
 let route = hashBoard ? hashBoard[1].toLowerCase() : null;
+if (hashBoard?.[2]) store.set(`mt:access:${route}`, hashBoard[2]);
+document.documentElement.lang = 'he';
+document.documentElement.dir = 'rtl';
+if (CONFIG.demo) await (await import('./backend/local.js')).ensureDemo();
 if (!route && !location.hash && CONFIG.demo) route = (await import('./backend/local.js')).DEMO_BOARD;
 $('#gfonts').href = GOOGLE_FONTS_URL;
 if (CONFIG.demo) $('#demoBar').hidden = false;
@@ -1044,6 +1333,8 @@ if (legacy) {
   location.hash = `b-${kiosk.board}`;
 } else if (route) {
   initBoard(route);
+} else if (location.hash === '#admin') {
+  initManage();
 } else {
   initHome();
 }

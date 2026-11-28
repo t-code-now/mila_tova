@@ -14,13 +14,13 @@
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link id="gfonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&family=Karantina:wght@400;700&display=swap">
+  <link id="gfonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&family=Karantina:wght@400;700&family=Noto+Color+Emoji&display=swap">
   <link rel="stylesheet" href="./css/style.css">
   <script src="./vendor/qrcode.js" defer></script>
   <script type="module" src="./js/app.js"></script>
 </head>
 <body>
-  <div id="demoBar" class="demo-bar" hidden>👀 תצוגה מקדימה – הפתקים נשמרים רק בדפדפן שלך. פתחו בשתי לשוניות כדי לראות סנכרון חי · קוד מנהל להדגמה: <b>1234</b></div>
+  <div id="demoBar" class="demo-bar" hidden>👀 תצוגה מקדימה – הכל נשמר רק בדפדפן הזה. פתחו בשתי לשוניות כדי לראות סנכרון חי · דף הניהול להדגמה: משתמש <b>demo</b> סיסמה <b>123456</b></div>
   <!-- ====================================================== HOME -->
   <main id="home" class="view" hidden>
     <header class="hero">
@@ -34,17 +34,12 @@
     </header>
 
     <section class="home-grid">
-      <form id="createForm" class="card" autocomplete="off">
-        <h2>✨ פתיחת לוח חדש</h2>
-        <label>שם הלוח
-          <input name="name" maxlength="60" required placeholder="למשל: חדר מורים – אולפנת הדר">
-        </label>
-        <label>קוד מנהל (4–8 ספרות)
-          <input name="pin" inputmode="numeric" pattern="\d{4,8}" maxlength="8" required placeholder="••••">
-          <small>הקוד מאפשר למחוק פתקים לא מתאימים ולנהל את הלוח. שמרו אותו!</small>
-        </label>
-        <button class="btn primary big" type="submit">פתיחת הלוח 🎉</button>
-      </form>
+      <section class="card manage-card">
+        <h2>✨ רוצים לוח משלכם?</h2>
+        <p>נרשמים פעם אחת כמנהלים, ואז אפשר לפתוח כמה לוחות שרוצים – לכל צוות, כיתה או קבוצה – ולשלוט בכל אחד:
+          לנעול לכתיבה, להוסיף קוד כניסה, לשתף, לנקות או למחוק.</p>
+        <button class="btn primary big" type="button" id="toManage">לדף הניהול ⚙️</button>
+      </section>
 
       <form id="joinForm" class="card" autocomplete="off">
         <h2>🔗 הצטרפות ללוח קיים</h2>
@@ -93,7 +88,8 @@
     </header>
 
     <div class="banner" id="offlineBanner" hidden>אין חיבור לאינטרנט – מנסים להתחבר מחדש… פתקים שתכתבו יישלחו אוטומטית.</div>
-    <div class="banner admin" id="adminBanner" hidden>מצב ניהול פעיל – אפשר למחוק כל פתק. <button class="link" id="adminOff">יציאה</button></div>
+    <div class="banner admin" id="adminBanner" hidden>את/ה המנהל/ת של הלוח – אפשר למחוק כל פתק. <button class="link" id="adminOff">לדף הניהול</button></div>
+    <div class="banner locked" id="lockedBanner" hidden>🔒 הלוח נעול לכתיבה כרגע – אפשר לקרוא ולתת ❤️</div>
 
     <section class="cork" id="cork">
       <div class="notes" id="notes" aria-live="polite"></div>
@@ -111,6 +107,50 @@
     </aside>
 
     <button class="fab" id="writeBtn"><span>✍️</span> כתבו מילה טובה</button>
+  </main>
+
+  <!-- ====================================================== MANAGER PAGE -->
+  <main id="manage" class="view" hidden>
+    <header class="manage-top">
+      <a class="logo small" href="#home">מילה טובה <span>– כח גדול!</span></a>
+      <div class="mgr-user" id="mgrUser" hidden>👤 <b id="mgrName"></b> <button class="btn small" id="logoutBtn">יציאה</button></div>
+    </header>
+    <h1 class="manage-title">⚙️ דף הניהול</h1>
+
+    <section id="authBox" class="card auth">
+      <div class="tabs">
+        <button type="button" class="tab active" data-auth="login">כניסה</button>
+        <button type="button" class="tab" data-auth="register">הרשמה למנהל חדש</button>
+      </div>
+      <form id="authForm" autocomplete="on">
+        <label>שם משתמש
+          <input name="user" id="authUser" required minlength="3" maxlength="30" autocomplete="username" autocapitalize="off" spellcheck="false">
+        </label>
+        <label>סיסמה
+          <input name="pass" id="authPass" type="password" required minlength="6" autocomplete="current-password">
+        </label>
+        <p class="hint" id="authHint"></p>
+        <button class="btn primary big" type="submit" id="authSubmit">כניסה</button>
+      </form>
+    </section>
+
+    <section id="dash" hidden>
+      <form id="newBoardForm" class="card new-board" autocomplete="off">
+        <h2>➕ לוח חדש</h2>
+        <div class="nb-row">
+          <label class="grow">שם הלוח
+            <input name="name" id="nbName" required maxlength="60" placeholder="למשל: חדר מורים – אולפנת הדר">
+          </label>
+          <label>קוד כניסה <small>(לא חובה)</small>
+            <input name="code" id="nbCode" inputmode="numeric" pattern="\d{4,8}" maxlength="8" placeholder="בלי קוד" dir="ltr">
+          </label>
+          <button class="btn primary big" type="submit">יצירת לוח</button>
+        </div>
+      </form>
+      <h2 class="dash-title">הלוחות שלי <small id="boardCount"></small></h2>
+      <div id="boardList" class="board-list"></div>
+      <p class="dash-empty" id="dashEmpty" hidden>עדיין אין לוחות. צרו את הראשון למעלה 👆</p>
+    </section>
   </main>
 
   <!-- ====================================================== DIALOGS -->
@@ -177,6 +217,7 @@
       <article class="note big" id="bigNote"></article>
       <div class="note-actions">
         <button class="btn like" id="likeBtn">❤️ <span>0</span></button>
+        <button class="btn" id="editBtn" hidden>✏️ עריכה</button>
         <button class="btn danger" id="deleteBtn" hidden>🗑️ מחיקה</button>
         <button class="btn" data-close>סגירה</button>
       </div>
@@ -191,6 +232,7 @@
     <div class="share-body">
       <div class="qr big" id="qrBig"></div>
       <p>קוד הלוח: <b id="shareCode" dir="ltr"></b></p>
+      <p class="hint" id="shareCodeNote" hidden>🔑 הקישור וה-QR כוללים את קוד הכניסה – מי שסורק נכנס ישר.</p>
       <input id="shareLink" readonly dir="ltr">
       <div class="row">
         <button class="btn primary" id="copyLink">העתקת קישור</button>
@@ -245,15 +287,29 @@
       <button class="icon-btn close" data-close aria-label="סגירה">✕</button>
     </header>
     <div class="kiosk-body">
-      <label class="field">שם הלוח
-        <input id="renameInput" maxlength="60">
-      </label>
-      <button class="btn" id="renameBtn">שמירת שם</button>
-      <hr>
-      <p>לחיצה על פתק ← “מחיקה” כדי להסיר פתק לא מתאים.</p>
-      <button class="btn danger" id="clearBoardBtn">ניקוי כל הלוח עכשיו</button>
+      <p>לחיצה על פתק ← “מחיקה” מסירה פתק לא מתאים.</p>
+      <button class="btn" id="lockToggle">🔒 נעילת הלוח לכתיבה</button>
+      <button class="btn danger" id="clearBoardBtn">🧹 ניקוי כל הפתקים עכשיו</button>
+      <button class="btn primary" id="toDashBtn">לדף הניהול – כל הלוחות שלי</button>
       <p class="hint">הלוח מתאפס אוטומטית בכל לילה ב־00:00.</p>
     </div>
+  </dialog>
+
+  <dialog id="askDialog" class="sheet small-sheet">
+    <form method="dialog" id="askForm">
+      <header class="sheet-head">
+        <h2 id="askTitle"></h2>
+        <button class="icon-btn close" value="cancel" formnovalidate aria-label="סגירה">✕</button>
+      </header>
+      <div class="kiosk-body">
+        <p id="askText"></p>
+        <input name="val" id="askVal" maxlength="60" autocomplete="off">
+      </div>
+      <footer class="sheet-foot">
+        <button class="btn danger" value="extra" id="askExtra" formnovalidate hidden></button>
+        <button class="btn primary big" value="ok">שמירה</button>
+      </footer>
+    </form>
   </dialog>
 
   <dialog id="confirmDialog" class="sheet small-sheet">
