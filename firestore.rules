@@ -101,7 +101,8 @@ service cloud.firestore {
       }
       match /rooms/{k}/notes/{n} {
         allow read: if roomOk(b, k);
-        allow create: if roomOk(b, k) && (isOwner(b) || (signedIn() && unlocked(b) && !shabbatNow() && validNewNote()));
+        // Shabbat applies to everyone, the board's manager included.
+        allow create: if roomOk(b, k) && !shabbatNow() && (isOwner(b) || (signedIn() && unlocked(b) && validNewNote()));
         allow update: if roomOk(b, k) && signedIn() && (
           (resource.data.author == request.auth.uid && unlocked(b) && validEdit())
           || validLike()) && !shabbatNow();

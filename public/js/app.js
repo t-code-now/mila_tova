@@ -1454,6 +1454,11 @@ function boardCard(b) {
         toast(b.locked ? '🔓 הלוח פתוח לכתיבה' : '🔒 הלוח נעול לכתיבה – אפשר לצפות אבל לא להוסיף');
       }
       if (act === 'code') {
+        // changing the code moves today's notes – that's writing, which waits until after Shabbat
+        if (isShabbat(b.tz)) {
+          toast('את קוד הכניסה אפשר לשנות אחרי השבת – מיום ראשון ב־07:00', { error: true, ms: 5000 });
+          return;
+        }
         const v = await askText({
           title: '🔑 קוד כניסה ללוח',
           text: 'עם קוד, רק מי שיודע אותו (או סורק את ה-QR) יכול לראות ולכתוב בלוח. 4–8 ספרות.',
