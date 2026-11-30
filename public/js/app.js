@@ -1,5 +1,6 @@
 import { COLORS, FONTS, QUICK_EMOJIS, EMOJI_GROUPS, STICKERS, LIMITS, GOOGLE_FONTS_URL } from './options.js';
 import { CONFIG } from './config.js';
+import { isShabbat, shabbatScreen } from './shabbat.js';
 import { backend } from './backend/index.js';
 
 // ================================================================ utilities
@@ -302,6 +303,7 @@ async function initBoard(id) {
   }
   rememberBoard(board);
   isAdmin = await backend.isOwner(mgr(), board.id);
+  checkShabbat();
   renderBoardMeta();
   renderAll(board.notes, false);
   connect();
@@ -341,6 +343,31 @@ setInterval(() => {
   updateCountdown();
   for (const t of $$('.note-time')) t.textContent = timeAgo(+t.dataset.t) + (t.dataset.edited ? ' · נערך' : '');
 }, 30000);
+
+// ---------------------------------------------------------------- Shabbat (Friday 12:00 → Sunday 07:00)
+let shabbatOn = false;
+function shabbatNow() {
+  // store 'mt:shabbatTest' = true shows the Shabbat screen on demand (for a preview)
+  return isShabbat(board?.tz) || store.get('mt:shabbatTest', false) === true;
+}
+function checkShabbat() {
+  if (!board) return;
+  const on = shabbatNow();
+  if (on === shabbatOn) return;
+  shabbatOn = on;
+  document.body.classList.toggle('shabbat-on', on);
+  $('#cork').hidden = on;
+  $('.shabbat-screen')?.remove();
+  if (on) {
+    for (const d of $$('dialog[open]')) d.close();
+    document.body.append(shabbatScreen());
+    const back = $('.sh-back');
+    setRichText(back, back.textContent);
+  } else {
+    resync(); // back on Sunday morning: load the new day's board
+  }
+}
+setInterval(checkShabbat, 20000);
 
 function updateCount() {
   $('#noteCount').textContent = notes.size;
@@ -482,7 +509,7 @@ document.addEventListener('visibilitychange', () => {
 function outbox() { return store.get('mt:outbox', []); }
 let flushing = false;
 async function flushOutbox() {
-  if (flushing || !board) return;
+  if (flushing || !board || shabbatOn) return;
   flushing = true;
   try {
     for (const item of outbox()) {
@@ -658,6 +685,7 @@ function buildComposer() {
 }
 
 function openComposer() {
+  if (shabbatOn) return;
   if (board.locked && !isAdmin) return toast('🔒 הלוח נעול לכתיבה כרגע', { error: true });
   buildComposer();
   $('#composer h2').textContent = editingId ? '✏️ עריכת הפתק' : '✍️ מילה טובה';

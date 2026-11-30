@@ -21,6 +21,14 @@ service cloud.firestore {
     function roomOk(b, k) { return exists(/databases/$(database)/documents/boards/$(b)/keys/$(k)); }
     function unlocked(b) { return get(boardPath(b)).data.locked == false; }
     function str(v, max) { return v is string && v.size() <= max; }
+    // Shabbat: no writing from Friday 10:00 UTC to Sunday 04:00 UTC – always inside the app's
+    // Friday 12:00 → Sunday 07:00 Israel time window, in both winter and summer time.
+    function shabbatNow() {
+      let ms = request.time.toMillis();
+      let day = math.floor(ms / 86400000) % 7;            // 0 = Thursday (1 Jan 1970 was a Thursday)
+      let hour = math.floor((ms % 86400000) / 3600000);   // UTC hour
+      return (day == 1 && hour >= 10) || day == 2 || (day == 3 && hour < 4);
+    }
     // The site owner: the first manager account that signed in (config/owner). Only they create boards.
     function isSiteOwner() {
       return isManager() && get(/databases/$(database)/documents/config/owner).data.uid == request.auth.uid;
@@ -93,10 +101,10 @@ service cloud.firestore {
       }
       match /rooms/{k}/notes/{n} {
         allow read: if roomOk(b, k);
-        allow create: if roomOk(b, k) && (isOwner(b) || (signedIn() && unlocked(b) && validNewNote()));
+        allow create: if roomOk(b, k) && (isOwner(b) || (signedIn() && unlocked(b) && !shabbatNow() && validNewNote()));
         allow update: if roomOk(b, k) && signedIn() && (
           (resource.data.author == request.auth.uid && unlocked(b) && validEdit())
-          || validLike());
+          || validLike()) && !shabbatNow();
         // the author, the board's manager, or anyone tidying up notes older than a day
         allow delete: if signedIn() && (
           resource.data.author == request.auth.uid

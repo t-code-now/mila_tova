@@ -488,3 +488,86 @@ img.emoji { width: 1.2em; height: 1.2em; vertical-align: -0.24em; object-fit: co
 .or { display: flex; align-items: center; gap: .8rem; color: var(--muted); font-size: .85rem; }
 .or::before, .or::after { content: ''; flex: 1; border-top: 1px solid #eadfcd; }
 .mgr-user { flex-wrap: wrap; }
+
+/* ============================================================ Shabbat screen (Friday 12:00 → Sunday 07:00) */
+.shabbat-screen {
+  --u: min(1vh, 1.55vw);
+  --sh-gold: #f6cf6a; --sh-gold-2: #ffe9a8; --sh-text: #e9dcc0;
+  --sh-silver-1: #f3f6f9; --sh-silver-2: #9aa4ae; --sh-silver-3: #5f6872;
+  position: fixed; inset: 0; z-index: 90; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 2.2);
+  padding: 2rem max(16px, env(safe-area-inset-right, 0px)) 2rem max(16px, env(safe-area-inset-left, 0px));
+  text-align: center; color: var(--sh-text); font-family: var(--ui-font);
+  background: radial-gradient(ellipse 60% 55% at 50% 38%, #3a2a3c 0%, transparent 70%), linear-gradient(180deg, #1c1633 0%, #0c0a18 100%);
+  user-select: none; -webkit-user-select: none;
+  animation: sh-in 1.2s ease-out;
+}
+@keyframes sh-in { from { opacity: 0; } }
+body.shabbat-on { overflow: hidden; }
+body.shabbat-on .fab, body.shabbat-on .qr-corner { display: none !important; }
+.sh-candles { display: flex; gap: calc(var(--u) * 9); align-items: flex-end; margin-top: calc(var(--u) * 10); position: relative; }
+.sh-candles::after {
+  content: ''; position: absolute; left: -30%; right: -30%; bottom: calc(var(--u) * -2); height: calc(var(--u) * 6);
+  background: radial-gradient(ellipse at 50% 50%, rgb(255 190 110 / .22), transparent 70%); animation: sh-pool 3.6s ease-in-out infinite alternate;
+}
+.sh-candle { position: relative; display: flex; flex-direction: column; align-items: center; }
+.sh-halo {
+  position: absolute; left: 50%; top: calc(var(--u) * -9); width: calc(var(--u) * 30); height: calc(var(--u) * 30);
+  transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgb(255 205 120 / .38) 0%, rgb(255 160 70 / .16) 35%, transparent 68%);
+  animation: sh-halo 2.8s ease-in-out infinite alternate;
+}
+.sh-flame-wrap {
+  position: absolute; left: 50%; bottom: calc(100% + var(--u) * 1.1); width: calc(var(--u) * 3.4); height: calc(var(--u) * 3.4);
+  margin-left: calc(var(--u) * -1.7); transform-origin: 50% 100%;
+  animation: sh-flicker 1.7s ease-in-out infinite alternate, sh-sway 3.3s ease-in-out infinite;
+}
+.sh-flame {
+  position: absolute; inset: 0; border-radius: 50% 0 50% 50%; transform: rotate(-45deg);
+  background: radial-gradient(circle at 42% 58%, #ffffff 0 16%, #fff6cf 26%, #ffd866 44%, #ffa62b 64%, #f2681a 82%, #d6450d 100%);
+  box-shadow: 0 0 calc(var(--u) * 2.2) calc(var(--u) * .7) rgb(255 170 60 / .75), 0 0 calc(var(--u) * 6) calc(var(--u) * 1.5) rgb(255 130 40 / .35);
+  filter: blur(.35px);
+}
+.sh-flame::after { content: ''; position: absolute; width: 46%; height: 46%; left: 12%; bottom: 12%; border-radius: 50%; background: radial-gradient(circle, rgb(120 160 255 / .55), transparent 70%); }
+.sh-wick { position: absolute; left: 50%; bottom: 100%; width: calc(var(--u) * .45); height: calc(var(--u) * 1.6); margin-left: calc(var(--u) * -.22); border-radius: 40% 40% 0 0; background: linear-gradient(#1a1410, #3b2a1d 70%, #6b5440); }
+.sh-wax {
+  position: relative; width: calc(var(--u) * 5.2); height: calc(var(--u) * 24); border-radius: calc(var(--u) * .9) calc(var(--u) * .9) 2px 2px;
+  background: radial-gradient(ellipse 120% 30% at 50% 0%, rgb(255 214 150 / .55), transparent 70%), linear-gradient(90deg, #d9ccae 0%, #fffaf0 32%, #f8efdc 55%, #e7dcc3 80%, #c9bb98 100%);
+  box-shadow: inset 0 calc(var(--u) * .6) calc(var(--u) * .8) rgb(255 255 255 / .6);
+}
+.sh-wax::before { content: ''; position: absolute; top: calc(var(--u) * -.5); left: 0; right: 0; height: calc(var(--u) * 1.4); border-radius: 50%; background: radial-gradient(ellipse at 50% 60%, #fff3d6, #f1e4c6 70%); box-shadow: inset 0 -2px 3px rgb(160 130 80 / .25); }
+.sh-drip { position: absolute; top: calc(var(--u) * .2); width: calc(var(--u) * 1.1); border-radius: 0 0 999px 999px; background: linear-gradient(90deg, #efe4cb, #fffaf0 60%, #e6d9bc); }
+.sh-drip.d1 { left: calc(var(--u) * .3); height: calc(var(--u) * 4.2); }
+.sh-drip.d2 { right: calc(var(--u) * .9); height: calc(var(--u) * 2.6); width: calc(var(--u) * .9); }
+.sh-holder { display: flex; flex-direction: column; align-items: center; }
+.sh-cup { width: calc(var(--u) * 8.4); height: calc(var(--u) * 2.4); border-radius: 0 0 calc(var(--u) * 4) calc(var(--u) * 4); background: linear-gradient(90deg, var(--sh-silver-3), var(--sh-silver-1) 35%, var(--sh-silver-2) 60%, var(--sh-silver-1) 78%, var(--sh-silver-3)); box-shadow: 0 -1px 0 rgb(255 255 255 / .5) inset, 0 0 calc(var(--u) * 1.5) rgb(255 190 110 / .25); }
+.sh-stem { width: calc(var(--u) * 1.9); height: calc(var(--u) * 11); background: radial-gradient(ellipse 140% 9% at 50% 30%, var(--sh-silver-1), transparent 80%), linear-gradient(90deg, var(--sh-silver-3), var(--sh-silver-1) 40%, var(--sh-silver-2) 70%, var(--sh-silver-3)); }
+.sh-knot { width: calc(var(--u) * 4.2); height: calc(var(--u) * 2.2); border-radius: 50%; margin: calc(var(--u) * -6.5) 0 calc(var(--u) * 4.3); position: relative; z-index: 1; background: linear-gradient(90deg, var(--sh-silver-3), var(--sh-silver-1) 40%, var(--sh-silver-2) 70%, var(--sh-silver-3)); }
+.sh-foot { width: calc(var(--u) * 10); height: calc(var(--u) * 2.6); border-radius: 50% 50% calc(var(--u) * .6) calc(var(--u) * .6) / 90% 90% calc(var(--u) * .6) calc(var(--u) * .6); background: linear-gradient(90deg, var(--sh-silver-3), var(--sh-silver-1) 35%, var(--sh-silver-2) 62%, var(--sh-silver-1) 80%, var(--sh-silver-3)); box-shadow: 0 calc(var(--u) * .8) calc(var(--u) * 1.6) rgb(0 0 0 / .45); }
+.sh-candle:nth-child(2) .sh-flame-wrap { animation-duration: 1.9s, 3.9s; animation-delay: -.6s, -1.4s; }
+.sh-candle:nth-child(2) .sh-halo { animation-duration: 3.3s; animation-delay: -1s; }
+/* variant: candles without candlesticks */
+.sh-candles.bare { gap: calc(var(--u) * 7); }
+.sh-candles.bare .sh-holder { display: none; }
+.sh-candles.bare .sh-wax { height: calc(var(--u) * 30); border-radius: calc(var(--u) * .9) calc(var(--u) * .9) calc(var(--u) * .5) calc(var(--u) * .5); }
+.sh-candles.bare .sh-candle::after { content: ''; width: calc(var(--u) * 9); height: calc(var(--u) * 1.6); margin-top: calc(var(--u) * -.6); border-radius: 50%; background: radial-gradient(ellipse, rgb(0 0 0 / .55), transparent 70%); }
+@keyframes sh-flicker {
+  0% { transform: scale(1, 1.55) skewX(0deg); opacity: .96; } 25% { transform: scale(.94, 1.7) skewX(-1.5deg); opacity: 1; }
+  50% { transform: scale(1.04, 1.5) skewX(1deg); opacity: .92; } 75% { transform: scale(.97, 1.68) skewX(-.6deg); opacity: 1; }
+  100% { transform: scale(1.02, 1.6) skewX(1.4deg); opacity: .95; }
+}
+@keyframes sh-sway { 0%, 100% { translate: 0 0; } 30% { translate: -1px 0; } 65% { translate: 1.2px -1px; } }
+@keyframes sh-halo { from { opacity: .75; transform: translate(-50%, -50%) scale(.94); } to { opacity: 1; transform: translate(-50%, -50%) scale(1.06); } }
+@keyframes sh-pool { from { opacity: .7; } to { opacity: 1; } }
+.sh-greeting {
+  margin: calc(var(--u) * 1.5) 0 0; font-family: 'Karantina', 'Rubik', cursive; font-weight: 700; line-height: .95; font-size: clamp(4.2rem, 15vw, 10rem);
+  background: linear-gradient(180deg, var(--sh-gold-2) 0%, var(--sh-gold) 55%, #d9a63c 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 18px rgb(255 200 100 / .35));
+}
+.sh-back { margin: 0; font-size: clamp(1rem, 2.4vw, 1.35rem); opacity: .9; }
+.sh-when { margin: 0; font-size: clamp(.8rem, 1.7vw, .95rem); opacity: .55; font-variant-numeric: tabular-nums; }
+.sh-brand { margin-top: calc(var(--u) * 2); font-family: 'Karantina', 'Rubik', cursive; font-size: clamp(1.2rem, 2.6vw, 1.7rem); color: var(--sh-gold); opacity: .45; }
+@media (prefers-reduced-motion: reduce) {
+  .sh-flame-wrap { animation: none; transform: scale(1, 1.6); }
+  .sh-halo, .sh-candles::after { animation: none; }
+}
