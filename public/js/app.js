@@ -347,8 +347,8 @@ setInterval(() => {
 // ---------------------------------------------------------------- Shabbat (Friday 12:00 → Sunday 07:00)
 let shabbatOn = false;
 function shabbatNow() {
-  // store 'mt:shabbatTest' = true shows the Shabbat screen on demand (for a preview)
-  return isShabbat(board?.tz) || store.get('mt:shabbatTest', false) === true;
+  // the manager can preview the Shabbat screen on this device only (until it's closed)
+  return isShabbat(board?.tz) || session.get(`mt:shabbatPreview:${board?.id}`) === '1';
 }
 function checkShabbat() {
   if (!board) return;
@@ -363,6 +363,13 @@ function checkShabbat() {
     document.body.append(shabbatScreen());
     const back = $('.sh-back');
     setRichText(back, back.textContent);
+    if (session.get(`mt:shabbatPreview:${board.id}`) === '1' && !isShabbat(board.tz)) {
+      const close = document.createElement('button');
+      close.className = 'sh-preview-close';
+      close.textContent = '✕ סגירת התצוגה המקדימה של השבת';
+      close.addEventListener('click', () => { session.del(`mt:shabbatPreview:${board.id}`); checkShabbat(); });
+      $('.shabbat-screen').append(close);
+    }
   } else {
     resync(); // back on Sunday morning: load the new day's board
   }
@@ -1433,6 +1440,7 @@ function boardCard(b) {
       <button class="btn small" data-act="code">🔑 ${b.hasCode ? 'שינוי/הסרת קוד' : 'הוספת קוד כניסה'}</button>
       <button class="btn small" data-act="rename">✏️ שינוי שם</button>
       <button class="btn small" data-act="clear">🧹 ניקוי פתקים</button>
+      <button class="btn small" data-act="shabbat">🕯️ איך הלוח ייראה בשבת</button>
       <button class="btn small danger" data-act="delete">🗑️ מחיקת הלוח</button>
     </div>`;
   $('h3', card).textContent = b.name;
@@ -1442,6 +1450,11 @@ function boardCard(b) {
   card.addEventListener('click', async (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (!act || act === 'open') return;
+    if (act === 'shabbat') {
+      session.set(`mt:shabbatPreview:${b.id}`, '1');
+      go(b.id);
+      return;
+    }
     const cred = mgr();
     try {
       if (act === 'share') {
