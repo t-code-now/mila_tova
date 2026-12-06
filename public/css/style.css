@@ -620,3 +620,8 @@ fieldset legend { font-weight: 500; margin-bottom: .35rem; padding: 0; }
 .rq-card dd { margin: 0; overflow-wrap: anywhere; }
 .rq-card .rq-why { background: #fff8e1; border-radius: 10px; padding: .5rem .7rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .rq-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+
+.rq-callout { display: flex; flex-direction: column; gap: .2rem; background: #e7f9ee; border: 2px solid #8fdcae; color: #134d2c; border-radius: 14px; padding: .7rem .9rem; line-height: 1.5; }
+.rq-fast { font-weight: 700; color: #134d2c; background: #e7f9ee; border-radius: 12px; padding: .5rem .9rem; }
+.btn.whatsapp.pulse { animation: wa-pulse 1.8s ease-in-out infinite; box-shadow: 0 0 0 0 rgb(37 211 102 / .5); }
+@keyframes wa-pulse { 50% { box-shadow: 0 0 0 10px rgb(37 211 102 / 0); transform: scale(1.03); } }

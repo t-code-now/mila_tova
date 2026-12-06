@@ -168,6 +168,10 @@
       </header>
       <div class="request-body" id="requestBody">
         <p class="hint">ספרו לנו קצת על עצמכם ועל הקבוצה, ונחזור אליכם עם לוח משלכם 💛 שדות עם * הם חובה.</p>
+        <div class="rq-callout">
+          <b>⚡ למענה מהיר יותר:</b>
+          <span>הקלידו <b>מספר נייד תקין</b>, ואחרי השליחה לחצו על <b>"שליחה גם בוואטסאפ"</b> – כך הבקשה מגיעה אלינו מיד.</span>
+        </div>
         <div class="rq-grid">
           <label>שם פרטי ומשפחה *<input name="name" maxlength="60" required autocomplete="name"></label>
           <label>ארגון / בית ספר / חברה / אדם פרטי *<input name="org" maxlength="80" required autocomplete="organization" placeholder="למשל: אולפנת הדר, פתח תקווה"></label>
@@ -175,7 +179,7 @@
           <label>עיר / יישוב<input name="city" maxlength="40" autocomplete="address-level2"></label>
           <label>תפקיד בצוות *<input name="role" maxlength="60" required autocomplete="organization-title" placeholder="למשל: רכזת חברתית, מנהל, מורה"></label>
           <label>גיל<select name="age" id="rqAge"></select></label>
-          <label>טלפון ליצירת קשר *<input name="phone" type="tel" inputmode="tel" maxlength="20" required autocomplete="tel" dir="ltr" placeholder="050-0000000"></label>
+          <label>טלפון נייד ליצירת קשר *<input name="phone" type="tel" inputmode="tel" maxlength="20" required autocomplete="tel" dir="ltr" placeholder="050-0000000"><small>מספר נייד תקין – כדי שנוכל לחזור אליכם בוואטסאפ 📱</small></label>
           <label>מייל ליצירת קשר *<input name="email" type="email" maxlength="80" required autocomplete="email" dir="ltr" placeholder="name@example.com"></label>
           <label>כמה אנשים ישתמשו בערך<select name="size" id="rqSize"></select></label>
           <label>שם רצוי ללוח<input name="boardName" maxlength="60" placeholder="למשל: חדר מורים – אולפנת הדר"></label>
@@ -191,7 +195,8 @@
         <div class="done-icon">💌</div>
         <h3>הבקשה נשלחה – תודה!</h3>
         <p>קיבלנו את הפרטים ונחזור אליך בהקדם.</p>
-        <a class="btn big whatsapp" id="requestWa" target="_blank" rel="noopener" hidden>💬 שליחה גם בוואטסאפ</a>
+        <p class="rq-fast" id="requestWaLead" hidden>⚡ רוצים מענה מהיר יותר? שלחו את הבקשה גם בוואטסאפ:</p>
+        <a class="btn big whatsapp pulse" id="requestWa" target="_blank" rel="noopener" hidden>💬 שליחה גם בוואטסאפ</a>
         <p class="hint" id="requestWaHint" hidden>וואטסאפ ייפתח עם כל הפרטים כבר כתובים – נשאר רק ללחוץ "שליחה".</p>
         <details class="rq-summary"><summary>מה נשלח</summary><pre id="requestText" dir="rtl"></pre></details>
       </div>

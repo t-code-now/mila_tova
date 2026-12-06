@@ -1409,6 +1409,7 @@ function showRequestDone(text) {
   const wa = whatsappLink(text);
   $('#requestWa').hidden = !wa;
   $('#requestWaHint').hidden = !wa;
+  $('#requestWaLead').hidden = !wa;
   if (wa) $('#requestWa').href = wa;
 }
 function openRequestForm() {
