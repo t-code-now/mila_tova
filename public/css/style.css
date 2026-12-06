@@ -576,3 +576,6 @@ body.shabbat-on .fab, body.shabbat-on .qr-corner { display: none !important; }
   border: 1px solid rgb(255 255 255 / .25); border-radius: 999px; padding: .55rem 1.1rem;
   background: rgb(255 255 255 / .1); color: #f3e7c9; font: 500 .9rem var(--ui-font); cursor: pointer;
 }
+.credit { margin: .6rem 0 0; font-size: .72rem; color: var(--muted); text-align: center; }
+.sticker-sets { display: flex; gap: .4rem; margin-bottom: .6rem; }
+.tab.small { padding: .3rem .85rem; font-size: .88rem; }

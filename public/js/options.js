@@ -94,7 +94,10 @@ export const EMOJI_GROUPS = [
   { name: 'יהדות וישראל', items: ['🇮🇱', '✡️', '🕎', '🕯️', '🍷', '🍞', '📜', '🙏', '🕍', '🍯', '🍏', '🌾', '🫒', '🍇', '🌙', '⭐', '🎺', '💙', '🤍', '🕊️', '🌅', '🏔️', '🌊', '🏜️'] },
 ];
 
-// Big "stickers" for the corner of a note. These are shown as animated emoji when possible.
+// Animated 3D stickers (Microsoft Fluent Emoji Animated, MIT). Stored on a note as "f:<emoji>".
+export const STICKERS_3D = ['🥰', '😍', '🤩', '🥳', '🤗', '😎', '😇', '😂', '🤣', '😁', '😊', '☺️', '😆', '🥹', '😋', '😜', '🤪', '🤭', '🫠', '🤓', '🧐', '🤠', '🥸', '🤯', '🤔', '🤤', '😴', '🥺', '😻', '🙈', '👻', '🤖', '👏', '🙌', '💪', '🙏', '👍', '✌️', '🫶', '🤝', '👌', '🤟', '✍️', '👋', '❤️', '💖', '💛', '💜', '💙', '💚', '🧡', '💗', '💞', '💝', '❤️‍🔥', '💌', '🎉', '🎂', '🔥', '🌟', '⭐', '💯', '🚀', '🧠', '☕', '🌈', '☀️', '🦄', '🐶', '🐱', '🦊', '🐼', '🦋', '🐣', '🧸'];
+
+// Classic animated stickers (Google Noto Animated Emoji, CC BY 4.0). Stored on a note as "n:<emoji>".
 export const STICKERS = [
   '', '🥰', '😍', '🤩', '🥳', '🤗', '😎', '😇', '😂', '🤣', '😁', '😊', '🥹', '😋', '😜', '🤪', '🤭', '🫡',
   '🫠', '🤓', '🧐', '🤠', '🥸', '🤯', '😴', '🥺', '😻', '🙈', '👻', '🤖',

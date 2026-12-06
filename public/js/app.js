@@ -1,4 +1,4 @@
-import { COLORS, FONTS, QUICK_EMOJIS, EMOJI_GROUPS, STICKERS, LIMITS, GOOGLE_FONTS_URL } from './options.js';
+import { COLORS, FONTS, QUICK_EMOJIS, EMOJI_GROUPS, STICKERS, STICKERS_3D, LIMITS, GOOGLE_FONTS_URL } from './options.js';
 import { CONFIG } from './config.js';
 import { isShabbat, shabbatScreen } from './shabbat.js';
 import { backend } from './backend/index.js';
@@ -95,10 +95,45 @@ function emojiNode(e, cls = 'emoji') {
   img.src = EMOJI_BASE + cands[0] + '.webp';
   return img;
 }
+// Stickers are animated, like Telegram's big emoji, in two collections:
+//   "f:" 3D  – Microsoft Fluent Emoji Animated (MIT)
+//   "n:" classic – Google Noto Animated Emoji (CC BY 4.0)
+// A sticker without a style (older notes) tries 3D, then classic. Last resort: the static 3D emoji.
+const FLUENT_ANIM = new URL('../vendor/fluent-anim/', import.meta.url).href;
+const NOTO_ANIM = new URL('../vendor/noto-anim/', import.meta.url).href;
+const cps = (e) => [...e].map((c) => c.codePointAt(0).toString(16));
+const splitSticker = (v) => (/^[fn]:/.test(v) ? [v[0], v.slice(2)] : ['', v]);
+function animatedSticker(value) {
+  const [style, e] = splitSticker(value);
+  const full = cps(e).join('-');
+  const fluent = [FLUENT_ANIM + full + '.webp'];
+  const noto = [
+    NOTO_ANIM + full + '.webp',
+    `https://fonts.gstatic.com/s/e/notoemoji/latest/${cps(e).join('_')}/512.webp`,
+    `https://fonts.gstatic.com/s/e/notoemoji/latest/${cps(e.replace(/\ufe0f/g, '')).join('_')}/512.webp`,
+  ];
+  const srcs = (style === 'n' ? noto : style === 'f' ? fluent : [...fluent, ...noto])
+    .filter((u, i, a) => a.indexOf(u) === i);
+  const img = new Image();
+  img.className = 'emoji big animated';
+  img.loading = 'lazy'; // the sticker tab's animations load only when it is opened
+  img.alt = e;
+  img.draggable = false;
+  img.decoding = 'async';
+  let i = 0;
+  img.onerror = () => {
+    i++;
+    if (i < srcs.length) img.src = srcs[i];
+    else img.replaceWith(emojiNode(e, 'emoji big'));
+  };
+  img.alt = e;
+  img.src = srcs[0];
+  return img;
+}
 function stickerNode(emoji, cls = 'note-sticker') {
   const span = document.createElement('span');
   span.className = cls;
-  if (emoji) span.append(emojiNode(emoji, 'emoji big'));
+  if (emoji) span.append(animatedSticker(emoji));
   return span;
 }
 
@@ -562,7 +597,7 @@ function renderPreview() {
   $('#charCount').textContent = [...draft.text].length;
   for (const b of $$('#swatches .swatch')) b.setAttribute('aria-pressed', b.dataset.id === draft.color);
   for (const b of $$('#fontList .font-btn')) b.setAttribute('aria-pressed', b.dataset.id === draft.font);
-  for (const b of $$('#stickerList .sticker-btn')) b.setAttribute('aria-pressed', b.dataset.e === draft.sticker);
+  for (const b of $$('.sticker-list .sticker-btn')) b.setAttribute('aria-pressed', b.dataset.e === draft.sticker);
 }
 function syncFormFromDraft() {
   const f = $('#composeForm');
@@ -631,24 +666,37 @@ function buildComposer() {
     b.addEventListener('click', () => { draft.font = f.id; saveDraft(); renderPreview(); });
     $('#fontList').append(b);
   }
-  // stickers
-  for (const e of STICKERS) {
+  // stickers: two animated collections; each one loads only when it is shown
+  const stickerBtn = (value, label) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'sticker-btn' + (e ? '' : ' none');
-    b.dataset.e = e;
-    if (e) b.append(stickerNode(e, 'st'));
-    else b.textContent = 'בלי';
-    b.title = e || 'בלי מדבקה';
-    b.addEventListener('click', () => { draft.sticker = e; saveDraft(); renderPreview(); });
-    $('#stickerList').append(b);
+    b.className = 'sticker-btn' + (value ? '' : ' none');
+    b.dataset.e = value;
+    if (value) b.append(stickerNode(value, 'st'));
+    else b.textContent = label;
+    b.title = value ? splitSticker(value)[1] : 'בלי מדבקה';
+    b.addEventListener('click', () => { draft.sticker = value; saveDraft(); renderPreview(); });
+    return b;
+  };
+  const more = () => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'sticker-btn none';
+    b.textContent = 'עוד…';
+    b.addEventListener('click', () => openEmojiPicker('sticker'));
+    return b;
+  };
+  $('#stickerList3d').append(stickerBtn('', 'בלי'), ...STICKERS_3D.map((e) => stickerBtn('f:' + e)), more());
+  $('#stickerListClassic').append(stickerBtn('', 'בלי'), ...STICKERS.filter(Boolean).map((e) => stickerBtn('n:' + e)), more());
+  for (const t of $$('[data-stset]')) {
+    t.addEventListener('click', () => {
+      for (const x of $$('[data-stset]')) x.classList.toggle('active', x === t);
+      $('#stickerList3d').hidden = t.dataset.stset !== '3d';
+      $('#stickerListClassic').hidden = t.dataset.stset !== 'classic';
+      store.set('mt:stickerSet', t.dataset.stset);
+    });
   }
-  const more = document.createElement('button');
-  more.type = 'button';
-  more.className = 'sticker-btn none';
-  more.textContent = 'עוד…';
-  more.addEventListener('click', () => openEmojiPicker('sticker'));
-  $('#stickerList').append(more);
+  if (store.get('mt:stickerSet', '3d') === 'classic') $('[data-stset=classic]').click();
 
   // tabs
   for (const t of $$('.tabs .tab', form)) {

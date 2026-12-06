@@ -65,9 +65,13 @@ export function cleanText(v, max, multiline = false) {
   return chars.length > max ? chars.slice(0, max).join('') : s;
 }
 const STICKER_RE = /^(?:\p{Extended_Pictographic}|\p{Emoji_Component}|‍|️)+$/u;
+// A sticker is an emoji, optionally with its style: "f:" = animated 3D, "n:" = classic animated.
 export function cleanSticker(v) {
-  if (typeof v !== 'string' || !v || v.length > 24 || !STICKER_RE.test(v)) return '';
-  return /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(v) ? v : '';
+  if (typeof v !== 'string' || !v) return '';
+  const m = v.match(/^([fn]:)?(.+)$/su);
+  const e = m[2];
+  if (e.length > 24 || !STICKER_RE.test(e)) return '';
+  return /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(e) ? (m[1] || '') + e : '';
 }
 
 // The parts of a note its author chooses (validated like the server would).

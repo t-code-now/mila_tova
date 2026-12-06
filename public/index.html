@@ -187,7 +187,15 @@
           </div>
           <div class="tab-panel" data-panel="colors"><div class="swatches" id="swatches"></div></div>
           <div class="tab-panel" data-panel="fonts" hidden><div class="font-list" id="fontList"></div></div>
-          <div class="tab-panel" data-panel="stickers" hidden><div class="sticker-list" id="stickerList"></div></div>
+          <div class="tab-panel" data-panel="stickers" hidden>
+            <div class="sticker-sets">
+              <button type="button" class="tab small active" data-stset="3d">✨ תלת־ממד</button>
+              <button type="button" class="tab small" data-stset="classic">🎈 קלאסי</button>
+            </div>
+            <div class="sticker-list" id="stickerList3d"></div>
+            <div class="sticker-list" id="stickerListClassic" hidden></div>
+            <p class="credit">מדבקות תלת־ממד: Fluent Emoji של Microsoft (MIT) · מדבקות קלאסיות: Noto Emoji של Google (CC BY 4.0, הוקטנו)</p>
+          </div>
         </div>
       </div>
       <footer class="sheet-foot">
