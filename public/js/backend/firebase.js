@@ -103,6 +103,7 @@ async function requireSiteOwner(u) {
 // ---------------------------------------------------------------- paths & helpers
 const boardRef = (id) => fb.doc(db, 'boards', id);
 const metaRef = (id) => fb.doc(db, 'boards', id, 'private', 'meta');
+const logoRef = (id) => fb.doc(db, 'boards', id, 'private', 'logo');
 const keyRef = (id, k) => fb.doc(db, 'boards', id, 'keys', k);
 const notesCol = (id, k) => fb.collection(db, 'boards', id, 'rooms', k, 'notes');
 const roomKey = (id, ver, code) => sha256(`${id}|${ver}|${code || 'open'}`).then((h) => h.slice(0, 40));
@@ -293,8 +294,20 @@ export const backend = {
       await fb.deleteDoc(keyRef(id, key));
     }
     await fb.deleteDoc(metaRef(id));
+    await fb.deleteDoc(logoRef(id));
     await fb.deleteDoc(boardRef(id));
     states.delete(id);
+    return { ok: true };
+  }),
+  // The board's logo (a small image, kept with the board's private settings – only the owner can read it)
+  getBoardLogo: wrap(async (_cred, id) => {
+    await ownerState(id);
+    return (await fb.getDoc(logoRef(id))).data()?.dataUrl || '';
+  }),
+  setBoardLogo: wrap(async (_cred, id, dataUrl) => {
+    await ownerState(id);
+    if (!dataUrl) await fb.deleteDoc(logoRef(id));
+    else await fb.setDoc(logoRef(id), { dataUrl });
     return { ok: true };
   }),
   clearBoard: wrap(async (_cred, id) => {

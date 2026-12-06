@@ -213,6 +213,16 @@ export const backend = {
     emit(id, 'gone', {});
     return { ok: true };
   },
+  async getBoardLogo(cred, id) {
+    const b = await requireOwner(cred, id);
+    return b.logo || '';
+  },
+  async setBoardLogo(cred, id, dataUrl) {
+    const b = await requireOwner(cred, id);
+    b.logo = dataUrl || '';
+    save();
+    return { ok: true };
+  },
   async clearBoard(cred, id) {
     const b = await requireOwner(cred, id);
     b.notes = [];

@@ -176,6 +176,41 @@
   </main>
 
   <!-- ====================================================== DIALOGS -->
+  <dialog id="logoDialog" class="sheet small-sheet">
+    <header class="sheet-head">
+      <h2>🏷️ לוגו ללוח</h2>
+      <button class="icon-btn close" type="button" data-close aria-label="סגירה">✕</button>
+    </header>
+    <div class="kiosk-body">
+      <p>הלוגו יופיע בראש כל תמונה מעוצבת של הלוח <b id="logoBoard"></b>.</p>
+      <div class="logo-preview" id="logoPreview"><span>אין עדיין לוגו</span></div>
+      <label class="btn" for="logoFile">📁 בחירת תמונה</label>
+      <input type="file" id="logoFile" accept="image/*" hidden>
+      <p class="hint">עדיף תמונה עם רקע שקוף (PNG). התמונה מוקטנת אוטומטית.</p>
+    </div>
+    <footer class="sheet-foot">
+      <button class="btn danger" type="button" id="logoRemove" hidden>הסרת הלוגו</button>
+      <button class="btn primary big" type="button" id="logoSave" disabled>שמירה</button>
+    </footer>
+  </dialog>
+
+  <dialog id="posterDialog" class="sheet poster-sheet">
+    <header class="sheet-head">
+      <h2>🖼️ תמונה מעוצבת <small id="posterTheme"></small></h2>
+      <button class="icon-btn close" type="button" data-close aria-label="סגירה">✕</button>
+    </header>
+    <div class="poster-body">
+      <p class="hint" id="posterWait">מעצב את התמונה…</p>
+      <p class="hint" id="posterLogoHint" hidden>💡 אפשר להוסיף לוגו לתמונה – בכפתור "🏷️ לוגו" בכרטיס של הלוח.</p>
+      <img id="posterImg" alt="תמונה מעוצבת של הלוח" hidden>
+    </div>
+    <footer class="sheet-foot">
+      <button class="btn" type="button" id="posterAgain">🔄 עיצוב אחר</button>
+      <button class="btn" type="button" id="posterShare" hidden>📤 שיתוף</button>
+      <a class="btn primary big" id="posterDownload" download="mila-tova.png">⬇️ הורדה</a>
+    </footer>
+  </dialog>
+
   <dialog id="requestDialog" class="sheet request-sheet">
     <form id="requestForm" novalidate autocomplete="on">
       <header class="sheet-head">

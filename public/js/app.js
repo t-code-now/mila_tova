@@ -2,6 +2,7 @@ import { COLORS, FONTS, QUICK_EMOJIS, EMOJI_GROUPS, STICKERS, STICKERS_3D, LIMIT
 import { CONFIG } from './config.js';
 import { isWeekly } from './backend/shared.js';
 import { isShabbat, shabbatScreen } from './shabbat.js';
+import { renderPoster, POSTER_THEMES } from './poster.js';
 import { FIELDS, GROUP_TYPES, AGES, SIZES, CODE_CHOICES, HEARD, cleanRequest, formatRequest, whatsappLink, emailRequest } from './requests.js';
 import { backend } from './backend/index.js';
 
@@ -1287,6 +1288,34 @@ function setupBoardUi() {
 }
 // Wiring used on every page (board, home and the manager page).
 function setupCommonUi() {
+  $('#posterAgain').addEventListener('click', drawPoster);
+  $('#logoFile').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      logoPending = await shrinkImage(file);
+      showLogo(logoPending);
+      $('#logoSave').disabled = false;
+    } catch (err) { toast(err.message, { error: true }); }
+  });
+  $('#logoRemove').addEventListener('click', () => {
+    logoPending = '';
+    showLogo('');
+    $('#logoSave').disabled = false;
+    $('#logoRemove').hidden = true;
+  });
+  $('#logoSave').addEventListener('click', async () => {
+    if (logoPending === null || !logoTarget) return;
+    $('#logoSave').disabled = true;
+    try {
+      await backend.setBoardLogo(mgr(), logoTarget.id, logoPending);
+      toast(logoPending ? '🏷️ הלוגו נשמר – הוא יופיע בכל תמונה מעוצבת של הלוח' : 'הלוגו הוסר');
+      $('#logoDialog').close();
+    } catch (err) {
+      toast(err.message, { error: true });
+      $('#logoSave').disabled = false;
+    }
+  });
   $('#shareWithCode').addEventListener('change', (e) => {
     store.set('mt:shareWithCode', e.target.checked);
     renderShare();
@@ -1321,6 +1350,103 @@ function debounce(fn, ms) {
   return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
 }
 
+
+// ================================================================ designed image of a board (manager page)
+let posterBoard = null;
+let posterLogo = '';
+let posterNotes = [];
+let lastTheme = -1;
+let posterUrl = '';
+async function drawPoster() {
+  $('#posterWait').hidden = false;
+  $('#posterWait').textContent = 'מעצב את התמונה…';
+  $('#posterImg').hidden = true;
+  let t;
+  do t = Math.floor(Math.random() * POSTER_THEMES); while (t === lastTheme && POSTER_THEMES > 1);
+  lastTheme = t;
+  try {
+    const { canvas, theme } = await renderPoster(posterBoard, posterNotes, { seed: Date.now(), themeIndex: t, weekly: isWeekly(posterBoard.tz), logo: posterLogo });
+    $('#posterLogoHint').hidden = !!posterLogo;
+    const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
+    if (posterUrl) URL.revokeObjectURL(posterUrl);
+    posterUrl = URL.createObjectURL(blob);
+    $('#posterImg').src = posterUrl;
+    $('#posterImg').hidden = false;
+    $('#posterWait').hidden = true;
+    $('#posterTheme').textContent = `· ${theme}`;
+    $('#posterDownload').href = posterUrl;
+    $('#posterDownload').download = `${posterBoard.name.replace(/[\\/:*?"<>|]/g, '')} – מילה טובה.png`;
+    const file = new File([blob], 'mila-tova.png', { type: 'image/png' });
+    const canShare = !!navigator.canShare?.({ files: [file] });
+    $('#posterShare').hidden = !canShare;
+    $('#posterShare').onclick = () => navigator.share({ files: [file], title: posterBoard.name }).catch(() => {});
+  } catch (e) {
+    console.error(e);
+    $('#posterWait').textContent = 'לא הצלחנו לעצב את התמונה, נסו שוב';
+  }
+}
+async function openPoster(b) {
+  try {
+    const full = await backend.getBoard(b.id, { cred: mgr(), accessCode: accessCode(b.id) });
+    if (!full.notes.length) return toast('עוד אין פתקים בלוח הזה 🙂', { error: true });
+    posterBoard = full;
+    posterNotes = full.notes;
+    posterLogo = await backend.getBoardLogo(mgr(), b.id).catch(() => '');
+  } catch (e) {
+    return toast(e.message, { error: true });
+  }
+  $('#posterDialog').showModal();
+  drawPoster();
+}
+
+// ---------------------------------------------------------------- a board's logo
+let logoTarget = null;
+let logoPending = null; // the new image (data URL), '' = remove, null = no change
+function showLogo(dataUrl) {
+  const box = $('#logoPreview');
+  box.replaceChildren();
+  if (dataUrl) {
+    const img = new Image();
+    img.src = dataUrl;
+    img.alt = 'הלוגו של הלוח';
+    box.append(img);
+  } else box.append(Object.assign(document.createElement('span'), { textContent: 'אין עדיין לוגו' }));
+}
+// shrink to at most 400px and keep transparency; small enough to store with the board
+function shrinkImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 400 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * k));
+      c.height = Math.max(1, Math.round(img.height * k));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      let out = c.toDataURL('image/png');
+      if (out.length > 350000) out = c.toDataURL('image/webp', 0.85);
+      if (out.length > 700000) return reject(new Error('התמונה גדולה מדי – נסו תמונה קטנה יותר'));
+      resolve(out);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('לא הצלחנו לקרוא את התמונה')); };
+    img.src = url;
+  });
+}
+async function openLogo(b) {
+  logoTarget = b;
+  logoPending = null;
+  $('#logoBoard').textContent = `"${b.name}"`;
+  $('#logoSave').disabled = true;
+  $('#logoFile').value = '';
+  showLogo('');
+  $('#logoDialog').showModal();
+  try {
+    const cur = await backend.getBoardLogo(mgr(), b.id);
+    showLogo(cur);
+    $('#logoRemove').hidden = !cur;
+  } catch (e) { toast(e.message, { error: true }); }
+}
 
 // ================================================================ request a board (home page)
 function fillSelect(sel, options, placeholder) {
@@ -1694,6 +1820,8 @@ function boardCard(b) {
       <button class="btn small" data-act="code">🔑 ${b.hasCode ? 'שינוי/הסרת קוד' : 'הוספת קוד כניסה'}</button>
       <button class="btn small" data-act="rename">✏️ שינוי שם</button>
       <button class="btn small" data-act="clear">🧹 ניקוי פתקים</button>
+      <button class="btn small" data-act="poster">🖼️ תמונה מעוצבת</button>
+      <button class="btn small" data-act="logo">🏷️ לוגו</button>
       <button class="btn small" data-act="shabbat">🕯️ איך הלוח ייראה בשבת</button>
       <button class="btn small danger" data-act="delete">🗑️ מחיקת הלוח</button>
     </div>`;
@@ -1704,6 +1832,8 @@ function boardCard(b) {
   card.addEventListener('click', async (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (!act || act === 'open') return;
+    if (act === 'poster') { openPoster(b); return; }
+    if (act === 'logo') { openLogo(b); return; }
     if (act === 'shabbat') {
       session.set(`mt:shabbatPreview:${b.id}`, '1');
       go(b.id);

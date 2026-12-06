@@ -663,3 +663,16 @@ fieldset legend { font-weight: 500; margin-bottom: .35rem; padding: 0; }
   to { transform: translateX(18px) rotate(10deg); }
 }
 @media (prefers-reduced-motion: reduce) { .floaters { display: none !important; } }
+
+/* designed image of a board */
+.poster-sheet { width: min(980px, calc(100vw - 24px)); height: min(92dvh, 1100px); }
+.poster-sheet h2 small { font-size: .85rem; color: var(--muted); font-weight: 400; }
+.poster-body { flex: 1; min-height: 0; overflow: auto; padding: 0 1.2rem 1rem; display: flex; flex-direction: column; align-items: center; }
+.poster-body img { width: 100%; height: auto; border-radius: 12px; box-shadow: 0 10px 30px rgb(0 0 0 / .2); }
+
+/* a board's logo */
+.logo-preview { min-height: 140px; border: 2px dashed #e5d8c3; border-radius: 14px; display: grid; place-items: center; padding: 1rem;
+  background: repeating-conic-gradient(#f3ece0 0 25%, #fff 0 50%) 50% / 18px 18px; }
+.logo-preview img { max-width: 100%; max-height: 160px; object-fit: contain; }
+.logo-preview span { color: var(--muted); background: #fff; padding: .2rem .6rem; border-radius: 8px; }
+label.btn { cursor: pointer; align-self: flex-start; flex-direction: row; }
