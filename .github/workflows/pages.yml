@@ -44,12 +44,8 @@ jobs:
       - name: Publish the Firestore security rules
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: |
-          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then echo "No FIREBASE_SERVICE_ACCOUNT secret - skipping"; exit 0; fi
-          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
-          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          npx --yes firebase-tools@15.37.0 deploy --only firestore:rules --project mila-tova-999ba --non-interactive
-          rm -f "$RUNNER_TEMP/sa.json"
+          FIREBASE_PROJECT: mila-tova-999ba
+        run: node tools/publish-rules.mjs
 
   # A separate job, so the uploaded site is fully registered before it is deployed.
   deploy:
