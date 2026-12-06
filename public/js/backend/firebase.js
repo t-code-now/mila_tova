@@ -4,7 +4,7 @@
 import * as fb from '../../vendor/firebase.js';
 import { firebaseConfig } from '../firebase-config.js';
 import { LIMITS } from '../options.js';
-import { BackendError, PIN_COLORS, cleanNoteFields, cleanText, dayKey, msUntilMidnight, randomId, sha256, validTz } from './shared.js';
+import { BackendError, PIN_COLORS, cleanNoteFields, cleanText, periodKey as dayKey, msUntilReset as msUntilMidnight, randomId, sha256, validTz } from './shared.js';
 
 const DEFAULT_TZ = 'Asia/Jerusalem';
 const app = fb.initializeApp(firebaseConfig);
@@ -441,12 +441,12 @@ export const backend = {
         on.reset?.({ day: today, msUntilReset: msUntilMidnight(s.b.tz) });
       }
     }, 20000);
-    // tidy up: remove notes older than a day (allowed by the rules for anyone)
+    // tidy up: remove notes older than 8 days (allowed by the rules for anyone)
     setTimeout(async () => {
       const s = st();
       if (!s) return;
       try {
-        const old = await fb.getDocs(fb.query(notesCol(id, s.key), fb.where('createdAt', '<', fb.Timestamp.fromMillis(Date.now() - 26 * 3600e3)), fb.limit(100)));
+        const old = await fb.getDocs(fb.query(notesCol(id, s.key), fb.where('createdAt', '<', fb.Timestamp.fromMillis(Date.now() - 8 * 86400e3)), fb.limit(100)));
         await deleteAll(old.docs);
       } catch { /* not important */ }
     }, 5000);

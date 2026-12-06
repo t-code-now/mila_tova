@@ -130,11 +130,11 @@ service cloud.firestore {
         allow update: if roomOk(b, k) && signedIn() && (
           (resource.data.author == request.auth.uid && unlocked(b) && validEdit())
           || validLike()) && !shabbatNow();
-        // the author, the board's manager, or anyone tidying up notes older than a day
+        // the author, the board's manager, or anyone tidying up notes older than 8 days
         allow delete: if signedIn() && (
           resource.data.author == request.auth.uid
           || isOwner(b)
-          || resource.data.createdAt < request.time - duration.value(26, 'h'));
+          || resource.data.createdAt < request.time - duration.value(192, 'h'));
       }
     }
   }

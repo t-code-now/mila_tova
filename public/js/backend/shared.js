@@ -1,5 +1,6 @@
 // Helpers shared by the client-side data layers.
 import { COLORS, FONTS, LIMITS } from '../options.js';
+import { CONFIG } from '../config.js';
 
 const COLOR_IDS = new Set(COLORS.map((c) => c.id));
 const FONT_IDS = new Set(FONTS.map((f) => f.id));
@@ -30,6 +31,28 @@ export function msUntilMidnight(tz) {
   const p = partsIn(tz, now);
   const elapsed = ((+p.hour * 60 + +p.minute) * 60 + +p.second) * 1000 + now.getMilliseconds();
   return Math.max(1000, 86400000 - elapsed);
+}
+// Weekly trial: until CONFIG.weeklyResetUntil, a board keeps its notes for the whole week
+// (Sunday–Saturday) instead of one day. The week is named after its Sunday, e.g. "2026-12-06".
+export function isWeekly(tz) {
+  const until = CONFIG.weeklyResetUntil;
+  return !!until && dayKey(tz) < until;
+}
+function weekdayIn(tz) {
+  const w = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short' }).format(new Date());
+  return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(w);
+}
+export function periodKey(tz) {
+  const today = dayKey(tz);
+  if (!isWeekly(tz)) return today;
+  const [y, m, d] = today.split('-').map(Number);
+  const sunday = new Date(Date.UTC(y, m - 1, d - weekdayIn(tz)));
+  return sunday.toISOString().slice(0, 10);
+}
+export function msUntilReset(tz) {
+  if (!isWeekly(tz)) return msUntilMidnight(tz);
+  const daysLeft = 6 - weekdayIn(tz); // full days after today until Sunday 00:00
+  return msUntilMidnight(tz) + daysLeft * 86400000;
 }
 export function validTz(tz) {
   try {

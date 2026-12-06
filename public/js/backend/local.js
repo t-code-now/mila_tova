@@ -2,7 +2,7 @@
 // (localStorage); several tabs of the same browser update each other live (BroadcastChannel).
 // The Firebase data layer implements exactly the same functions.
 import { LIMITS } from '../options.js';
-import { BackendError, buildNote, cleanNoteFields, cleanText, dayKey, msUntilMidnight, randomId, sha256, validTz } from './shared.js';
+import { BackendError, buildNote, cleanNoteFields, cleanText, periodKey as dayKey, msUntilReset as msUntilMidnight, randomId, sha256, validTz } from './shared.js';
 
 const KEY = 'mt:local:db2';
 const DEFAULT_TZ = 'Asia/Jerusalem';

@@ -69,7 +69,7 @@
     <section class="how">
       <div><b>1</b> סורקים את ה־QR או פותחים את הקישור ללוח של הקבוצה</div>
       <div><b>2</b> כל אחד כותב פתק – בשם או אנונימי – עם צבע, גופן ואימוג׳ים</div>
-      <div><b>3</b> הפתקים מופיעים מיד בכל המסכים. בחצות הלוח מתאפס ליום חדש ☀️</div>
+      <div><b>3</b> <span id="howReset">הפתקים מופיעים מיד בכל המסכים. בחצות הלוח מתאפס ליום חדש ☀️</span></div>
     </section>
     <footer class="foot" id="homeFoot">נבנה באהבה 💛 ע״י תמיר מיידני - לשם חיבור ואחדות עם ישראל!</footer>
   </main>
@@ -107,7 +107,7 @@
       <div class="notes" id="notes" aria-live="polite"></div>
       <div class="empty" id="empty" hidden>
         <div class="empty-note">
-          <p>עוד אין כאן פתקים היום…</p>
+          <p id="emptyWhen">עוד אין כאן פתקים היום…</p>
           <p class="big">היו הראשונים לכתוב מילה טובה! 💛</p>
         </div>
       </div>
@@ -373,7 +373,7 @@
       <button class="btn" id="lockToggle">🔒 נעילת הלוח לכתיבה</button>
       <button class="btn danger" id="clearBoardBtn">🧹 ניקוי כל הפתקים עכשיו</button>
       <button class="btn primary" id="toDashBtn">לדף הניהול – כל הלוחות שלי</button>
-      <p class="hint">הלוח מתאפס אוטומטית בכל לילה ב־00:00.</p>
+      <p class="hint" id="resetHint">הלוח מתאפס אוטומטית בכל לילה ב־00:00.</p>
     </div>
   </dialog>
 

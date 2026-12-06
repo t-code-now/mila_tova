@@ -4,6 +4,9 @@
 export const CONFIG = {
   backend: 'firebase',
   demo: false, // true = sample board + sample manager (demo / 123456) + preview ribbon (local only)
+  // Boards are cleared every night at 00:00. Until this date they are cleared once a week instead
+  // (on Sunday, before the boards reopen at 07:00). '' = always every night.
+  weeklyResetUntil: '2026-12-13',
   // "Request a board" form (home page). Both are optional: without them the request is still saved
   // for the site owner on the manager page.
   requests: {

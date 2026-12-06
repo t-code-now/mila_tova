@@ -1,5 +1,6 @@
 import { COLORS, FONTS, QUICK_EMOJIS, EMOJI_GROUPS, STICKERS, STICKERS_3D, LIMITS, GOOGLE_FONTS_URL } from './options.js';
 import { CONFIG } from './config.js';
+import { isWeekly } from './backend/shared.js';
 import { isShabbat, shabbatScreen } from './shabbat.js';
 import { FIELDS, GROUP_TYPES, AGES, SIZES, CODE_CHOICES, HEARD, cleanRequest, formatRequest, whatsappLink, emailRequest } from './requests.js';
 import { backend } from './backend/index.js';
@@ -246,7 +247,8 @@ function forgetBoard(id) { store.set('mt:recent', recentBoards().filter((x) => x
 
 function initHome() {
   show('home');
-  for (const n of $$('.hero-notes span, #homeFoot')) setRichText(n, n.textContent);
+  if (isWeekly('Asia/Jerusalem')) $('#howReset').textContent = 'הפתקים מופיעים מיד בכל המסכים. השבוע הלוח מתחיל מחדש ביום ראשון ☀️';
+  for (const n of $$('.hero-notes span, #homeFoot, #howReset')) setRichText(n, n.textContent);
   const flash = store.get('mt:flash', '');
   if (flash) { store.del('mt:flash'); setTimeout(() => toast(flash, { error: true, ms: 7000 }), 300); }
   document.title = 'מילה טובה – כח גדול!';
@@ -374,7 +376,16 @@ function updateCountdown() {
   const h = Math.floor(mins / 60);
   const m = mins % 60;
   const left = h ? `${h} שע׳${m ? ` ו־${m} דק׳` : ''}` : `${m} דק׳`;
-  $('#resetIn').textContent = `לוח חדש בחצות · עוד ${left}`;
+  if (isWeekly(board.tz)) {
+    $('#emptyWhen').textContent = 'עוד אין כאן פתקים השבוע…';
+    $('#resetHint').textContent = 'השבוע הלוח שומר את הפתקים כל השבוע ומתחיל מחדש ביום ראשון.';
+    const days = Math.floor(mins / 1440);
+    $('#resetIn').textContent = days >= 1 ? `לוח חדש ביום ראשון · עוד ${days === 1 ? 'יום' : `${days} ימים`}` : `לוח חדש ביום ראשון · עוד ${left}`;
+    $('#resetChip').title = 'השבוע הפתקים נשמרים כל השבוע, והלוח מתחיל מחדש ביום ראשון';
+    $('#countChip').title = 'פתקים השבוע';
+  } else {
+    $('#resetIn').textContent = `לוח חדש בחצות · עוד ${left}`;
+  }
 }
 setInterval(() => {
   updateCountdown();
@@ -530,7 +541,7 @@ function connect() {
       board.msUntilReset = d.msUntilReset;
       renderBoardMeta();
       for (const id of [...notes.keys()]) removeNote(id);
-      if (newDay) toast('☀️ יום חדש – לוח חדש! מי ראשון/ה לכתוב מילה טובה?', { ms: 6000 });
+      if (newDay) toast(isWeekly(board.tz) ? '☀️ שבוע חדש – לוח חדש! מי ראשון/ה לכתוב מילה טובה?' : '☀️ יום חדש – לוח חדש! מי ראשון/ה לכתוב מילה טובה?', { ms: 6000 });
       else if (d.manual) toast('הלוח נוקה 🧹');
       if (newDay && CONFIG.demo) setTimeout(resync, 500);
     },
@@ -1674,7 +1685,7 @@ function boardCard(b) {
     <div class="bcard-chips">
       <span class="chip2 ${b.locked ? 'warn' : 'ok'}">${b.locked ? '🔒 נעול לכתיבה' : '✍️ פתוח לכתיבה'}</span>
       <span class="chip2">${b.hasCode ? '🔑 כניסה עם קוד' : '🌍 כניסה חופשית'}</span>
-      <span class="chip2">📝 ${b.noteCount} פתקים היום</span>
+      <span class="chip2">📝 ${b.noteCount} פתקים ${isWeekly(b.tz) ? 'השבוע' : 'היום'}</span>
     </div>
     <div class="bcard-actions">
       <a class="btn small primary" data-act="open">פתיחת הלוח</a>

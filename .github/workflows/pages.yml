@@ -31,9 +31,29 @@ jobs:
         with:
           path: public
 
+  # Publishes firestore.rules to Firebase with the FIREBASE_SERVICE_ACCOUNT secret, before the site,
+  # so a new version of the site never runs against older rules. Skipped if the secret is not set.
+  rules:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Publish the Firestore security rules
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then echo "No FIREBASE_SERVICE_ACCOUNT secret - skipping"; exit 0; fi
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx --yes firebase-tools@15.37.0 deploy --only firestore:rules --project mila-tova-999ba --non-interactive
+          rm -f "$RUNNER_TEMP/sa.json"
+
   # A separate job, so the uploaded site is fully registered before it is deployed.
   deploy:
-    needs: build
+    needs: [build, rules]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
