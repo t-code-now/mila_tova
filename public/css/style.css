@@ -581,8 +581,8 @@ body.shabbat-on .fab, body.shabbat-on .qr-corner { display: none !important; }
 .tab.small { padding: .3rem .85rem; font-size: .88rem; }
 
 /* ============================================================ request a board */
-.join-actions { display: flex; gap: .6rem; flex-wrap: wrap; }
-.join-actions .btn { flex: 1 1 12rem; }
+.join-actions { display: flex; flex-direction: column; gap: .6rem; }
+.join-actions .btn { width: 100%; }
 .request-sheet { width: min(860px, calc(100vw - 24px)); }
 .request-body { padding: 0 1.2rem 1rem; overflow: auto; display: flex; flex-direction: column; gap: .9rem; }
 .request-body .hint { margin: 0; }
@@ -625,3 +625,41 @@ fieldset legend { font-weight: 500; margin-bottom: .35rem; padding: 0; }
 .rq-fast { font-weight: 700; color: #134d2c; background: #e7f9ee; border-radius: 12px; padding: .5rem .9rem; }
 .btn.whatsapp.pulse { animation: wa-pulse 1.8s ease-in-out infinite; box-shadow: 0 0 0 0 rgb(37 211 102 / .5); }
 @keyframes wa-pulse { 50% { box-shadow: 0 0 0 10px rgb(37 211 102 / 0); transform: scale(1.03); } }
+
+/* ============================================================ home page: animated stickers rising like confetti */
+/* Only on wide computer screens, in the empty margins on both sides of the content. */
+#home { position: relative; }
+#home > :not(.floaters) { position: relative; z-index: 1; }
+.floaters { display: none; }
+@media (min-width: 1280px) {
+  .floaters { display: block; }
+  .float-col {
+    position: fixed; top: 0; bottom: 0; z-index: 0; pointer-events: none; overflow: hidden;
+    width: calc((100vw - 1100px) / 2);
+  }
+  .float-col.s { right: 0; }
+  .float-col.e { left: 0; }
+  .rise {
+    position: absolute; bottom: 0; left: var(--x);
+    width: min(var(--size), calc((100vw - 1100px) / 2 * .5)); aspect-ratio: 1;
+    margin-left: calc(min(var(--size), calc((100vw - 1100px) / 2 * .5)) / -2);
+    animation: rise var(--dur) linear var(--delay) infinite;
+    opacity: 0;
+  }
+  .rise img {
+    width: 100%; height: 100%; object-fit: contain; display: block;
+    filter: drop-shadow(0 8px 10px rgb(80 50 10 / .18));
+    animation: sway var(--sway) ease-in-out infinite alternate;
+  }
+}
+@keyframes rise {
+  0% { transform: translateY(110%); opacity: 0; }
+  8% { opacity: 1; }
+  75% { opacity: 1; }
+  100% { transform: translateY(calc(-100vh - 20%)); opacity: 0; }
+}
+@keyframes sway {
+  from { transform: translateX(-18px) rotate(-10deg); }
+  to { transform: translateX(18px) rotate(10deg); }
+}
+@media (prefers-reduced-motion: reduce) { .floaters { display: none !important; } }
