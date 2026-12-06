@@ -313,6 +313,31 @@ export const backend = {
     }
   },
 
+  // ---- "request a board" (home page form → manager page inbox). Only the site owner can read them.
+  submitRequest: wrap(async (data) => {
+    await me();
+    const ref = fb.doc(fb.collection(db, 'requests'));
+    await withTimeout(fb.setDoc(ref, { ...data, status: 'new', createdAt: fb.serverTimestamp() }));
+    return { id: ref.id };
+  }),
+  listRequests: wrap(async () => {
+    await manager();
+    const snap = await fb.getDocs(fb.collection(db, 'requests'));
+    return snap.docs
+      .map((d) => { const x = d.data({ serverTimestamps: 'estimate' }); return { ...x, id: d.id, createdAt: millis(x.createdAt) }; })
+      .sort((a, b) => b.createdAt - a.createdAt);
+  }),
+  setRequestStatus: wrap(async (_cred, id, status) => {
+    await manager();
+    await fb.updateDoc(fb.doc(db, 'requests', id), { status: status === 'done' ? 'done' : 'new' });
+    return { ok: true };
+  }),
+  deleteRequest: wrap(async (_cred, id) => {
+    await manager();
+    await fb.deleteDoc(fb.doc(db, 'requests', id));
+    return { ok: true };
+  }),
+
   // ---- a board
   getBoard: wrap(async (id, opts = {}) => {
     const st = await openState(id, opts);

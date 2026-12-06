@@ -5,6 +5,7 @@ rules_version = '2';
 //
 // Data layout:
 //   config/owner                     uid of the site owner (the only one who may create boards)
+//   requests/{r}                     "request a board" forms from the home page (site owner only)
 //   boards/{b}                       name, tz, owner (manager uid), locked, hasCode, roomVer, createdAt
 //   boards/{b}/private/meta          roomKey (owner only)
 //   boards/{b}/keys/{k}              marks k as the board's current note room (readable only if you know k)
@@ -66,6 +67,29 @@ service cloud.firestore {
     function validBoard(d) {
       return str(d.name, 120) && d.name.size() > 0
         && d.locked is bool && d.hasCode is bool && d.roomVer is int;
+    }
+
+    // "Request a board" form: anyone may send one; only the site owner can read, mark or delete them.
+    function validRequest() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['name', 'org', 'orgType', 'city', 'role', 'age', 'phone', 'email', 'size', 'boardName', 'wantsCode', 'why', 'heard', 'status', 'createdAt'])
+        && d.keys().hasAll(['name', 'org', 'orgType', 'city', 'role', 'age', 'phone', 'email', 'size', 'boardName', 'wantsCode', 'why', 'heard', 'status', 'createdAt'])
+        && str(d.name, 120) && d.name.size() > 0
+        && str(d.org, 160) && d.org.size() > 0
+        && str(d.orgType, 60) && d.orgType.size() > 0
+        && str(d.role, 120) && d.role.size() > 0
+        && str(d.phone, 30) && d.phone.size() > 0
+        && str(d.email, 160) && d.email.size() > 0
+        && str(d.why, 1500) && d.why.size() > 0
+        && str(d.city, 80) && str(d.age, 40) && str(d.size, 40) && str(d.boardName, 120) && str(d.wantsCode, 80) && str(d.heard, 80)
+        && d.status == 'new' && d.createdAt == request.time;
+    }
+    match /requests/{r} {
+      allow create: if signedIn() && validRequest();
+      allow read, delete: if isSiteOwner();
+      allow update: if isSiteOwner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['new', 'done'];
     }
 
     match /config/owner {

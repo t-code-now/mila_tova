@@ -39,7 +39,10 @@
         <label>קוד הלוח או קישור
           <input name="code" required placeholder="למשל: k7m2xq" dir="ltr">
         </label>
-        <button class="btn big" type="submit">כניסה ללוח</button>
+        <div class="join-actions">
+          <button class="btn big" type="submit">כניסה ללוח</button>
+          <button class="btn big primary" type="button" id="requestBtn">📝 בקשת לוח חדש</button>
+        </div>
         <div id="recent" class="recent" hidden>
           <h3>הלוחות שלי</h3>
           <ul></ul>
@@ -145,6 +148,11 @@
           <button class="btn primary big" type="submit">יצירת לוח</button>
         </div>
       </form>
+      <section class="card inbox" id="inbox">
+        <h2>📥 בקשות ללוחות <small id="inboxCount"></small></h2>
+        <div id="requestList" class="request-list"></div>
+        <p class="dash-empty" id="inboxEmpty" hidden>אין בקשות חדשות כרגע.</p>
+      </section>
       <h2 class="dash-title">הלוחות שלי <small id="boardCount"></small></h2>
       <div id="boardList" class="board-list"></div>
       <p class="dash-empty" id="dashEmpty" hidden>עדיין אין לוחות. צרו את הראשון למעלה 👆</p>
@@ -152,6 +160,48 @@
   </main>
 
   <!-- ====================================================== DIALOGS -->
+  <dialog id="requestDialog" class="sheet request-sheet">
+    <form id="requestForm" novalidate autocomplete="on">
+      <header class="sheet-head">
+        <h2>📝 בקשת לוח מילה טובה</h2>
+        <button class="icon-btn close" type="button" data-close aria-label="סגירה">✕</button>
+      </header>
+      <div class="request-body" id="requestBody">
+        <p class="hint">ספרו לנו קצת על עצמכם ועל הקבוצה, ונחזור אליכם עם לוח משלכם 💛 שדות עם * הם חובה.</p>
+        <div class="rq-grid">
+          <label>שם פרטי ומשפחה *<input name="name" maxlength="60" required autocomplete="name"></label>
+          <label>ארגון / בית ספר / חברה / אדם פרטי *<input name="org" maxlength="80" required autocomplete="organization" placeholder="למשל: אולפנת הדר, פתח תקווה"></label>
+          <label>סוג הקבוצה *<select name="orgType" required id="rqOrgType"></select></label>
+          <label>עיר / יישוב<input name="city" maxlength="40" autocomplete="address-level2"></label>
+          <label>תפקיד בצוות *<input name="role" maxlength="60" required autocomplete="organization-title" placeholder="למשל: רכזת חברתית, מנהל, מורה"></label>
+          <label>גיל<select name="age" id="rqAge"></select></label>
+          <label>טלפון ליצירת קשר *<input name="phone" type="tel" inputmode="tel" maxlength="20" required autocomplete="tel" dir="ltr" placeholder="050-0000000"></label>
+          <label>מייל ליצירת קשר *<input name="email" type="email" maxlength="80" required autocomplete="email" dir="ltr" placeholder="name@example.com"></label>
+          <label>כמה אנשים ישתמשו בערך<select name="size" id="rqSize"></select></label>
+          <label>שם רצוי ללוח<input name="boardName" maxlength="60" placeholder="למשל: חדר מורים – אולפנת הדר"></label>
+          <fieldset class="rq-wide"><legend>קוד כניסה ללוח</legend><div class="rq-radios" id="rqCode"></div></fieldset>
+          <label class="rq-wide">למה אני רוצה לוח מילה טובה? *<textarea name="why" rows="4" maxlength="600" required placeholder="כמה מילים על הצוות, על המטרה, על מה שתרצו שיקרה…"></textarea></label>
+          <label>איך שמעתי עלינו<select name="heard" id="rqHeard"></select></label>
+        </div>
+        <label class="consent"><input type="checkbox" name="consent" required> <span>אני מסכים/ה שהפרטים יישמרו וישמשו רק ליצירת קשר בנוגע ללוח *</span></label>
+        <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <p class="error" id="requestError" hidden></p>
+      </div>
+      <div class="request-done" id="requestDone" hidden>
+        <div class="done-icon">💌</div>
+        <h3>הבקשה נשלחה – תודה!</h3>
+        <p>קיבלנו את הפרטים ונחזור אליך בהקדם.</p>
+        <a class="btn big whatsapp" id="requestWa" target="_blank" rel="noopener" hidden>💬 שליחה גם בוואטסאפ</a>
+        <p class="hint" id="requestWaHint" hidden>וואטסאפ ייפתח עם כל הפרטים כבר כתובים – נשאר רק ללחוץ "שליחה".</p>
+        <details class="rq-summary"><summary>מה נשלח</summary><pre id="requestText" dir="rtl"></pre></details>
+      </div>
+      <footer class="sheet-foot" id="requestFoot">
+        <button class="btn" type="button" data-close>ביטול</button>
+        <button class="btn primary big" type="submit" id="requestSend">שליחת הבקשה 💌</button>
+      </footer>
+    </form>
+  </dialog>
+
   <dialog id="composer" class="sheet composer">
     <form method="dialog" id="composeForm" autocomplete="off">
       <header class="sheet-head">

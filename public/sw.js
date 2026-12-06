@@ -1,8 +1,8 @@
 // Service worker: lets the app be installed on a tablet/phone and still open when the
 // network drops for a moment. Always asks the server for the newest files first
 // (bypassing the browser cache), so an update reaches every screen right away.
-const CACHE = 'mila-tova-v6';
-const SHELL = ['./', './css/style.css', './js/app.js', './js/options.js', './js/config.js', './js/shabbat.js', './vendor/qrcode.js', './icon.svg', './manifest.webmanifest'];
+const CACHE = 'mila-tova-v7';
+const SHELL = ['./', './css/style.css', './js/app.js', './js/options.js', './js/config.js', './js/shabbat.js', './js/requests.js', './vendor/qrcode.js', './icon.svg', './manifest.webmanifest'];
 const INDEX = new URL('./', self.location).href;
 
 self.addEventListener('install', (e) => {

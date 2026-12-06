@@ -13,9 +13,9 @@ export const DEMO_PASS = '123456';
 function load() {
   try {
     const db = JSON.parse(localStorage.getItem(KEY));
-    if (db && db.boards && db.managers) return db;
+    if (db && db.boards && db.managers) { db.requests ||= []; return db; }
   } catch { /* empty or blocked */ }
-  return { boards: {}, managers: {} };
+  return { boards: {}, managers: {}, requests: [] };
 }
 let mem = load();
 function save() {
@@ -223,6 +223,32 @@ export const backend = {
   async isOwner(cred, id) {
     reload();
     try { return await isOwner(cred, getRaw(id)); } catch { return false; }
+  },
+
+  // ---- "request a board" (home page form → manager page inbox)
+  async submitRequest(data) {
+    reload();
+    const r = { id: randomId(12), ...data, status: 'new', createdAt: Date.now() };
+    mem.requests.push(r);
+    save();
+    return { id: r.id };
+  },
+  async listRequests(cred) {
+    await requireManager(cred);
+    return [...mem.requests].sort((a, b) => b.createdAt - a.createdAt);
+  },
+  async setRequestStatus(cred, id, status) {
+    await requireManager(cred);
+    const r = mem.requests.find((x) => x.id === id);
+    if (r) r.status = status === 'done' ? 'done' : 'new';
+    save();
+    return { ok: true };
+  },
+  async deleteRequest(cred, id) {
+    await requireManager(cred);
+    mem.requests = mem.requests.filter((x) => x.id !== id);
+    save();
+    return { ok: true };
   },
 
   // ---- a board

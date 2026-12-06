@@ -4,4 +4,10 @@
 export const CONFIG = {
   backend: 'firebase',
   demo: false, // true = sample board + sample manager (demo / 123456) + preview ribbon (local only)
+  // "Request a board" form (home page). Both are optional: without them the request is still saved
+  // for the site owner on the manager page.
+  requests: {
+    web3formsKey: '', // Web3Forms access key – emails each request to the site owner
+    whatsapp: '', // the owner's WhatsApp number, international format without + (e.g. 972501234567)
+  },
 };

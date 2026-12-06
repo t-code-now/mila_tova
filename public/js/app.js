@@ -1,6 +1,7 @@
 import { COLORS, FONTS, QUICK_EMOJIS, EMOJI_GROUPS, STICKERS, STICKERS_3D, LIMITS, GOOGLE_FONTS_URL } from './options.js';
 import { CONFIG } from './config.js';
 import { isShabbat, shabbatScreen } from './shabbat.js';
+import { FIELDS, GROUP_TYPES, AGES, SIZES, CODE_CHOICES, HEARD, cleanRequest, formatRequest, whatsappLink, emailRequest } from './requests.js';
 import { backend } from './backend/index.js';
 
 // ================================================================ utilities
@@ -265,6 +266,7 @@ function initHome() {
       ul.append(li);
     }
   }
+  $('#requestBtn').addEventListener('click', openRequestForm);
   $('#joinForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const v = new FormData(e.target).get('code').trim();
@@ -1308,6 +1310,197 @@ function debounce(fn, ms) {
   return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
 }
 
+
+// ================================================================ request a board (home page)
+function fillSelect(sel, options, placeholder) {
+  sel.replaceChildren();
+  const first = document.createElement('option');
+  first.value = '';
+  first.textContent = placeholder;
+  sel.append(first);
+  for (const o of options) {
+    const op = document.createElement('option');
+    op.value = o;
+    op.textContent = o;
+    sel.append(op);
+  }
+}
+let requestReady = false;
+function setupRequestForm() {
+  if (requestReady) return;
+  requestReady = true;
+  const f = $('#requestForm');
+  fillSelect($('#rqOrgType'), GROUP_TYPES, 'בחרו…');
+  fillSelect($('#rqAge'), AGES, 'לא חובה');
+  fillSelect($('#rqSize'), SIZES, 'לא חובה');
+  fillSelect($('#rqHeard'), HEARD, 'לא חובה');
+  for (const c of CODE_CHOICES) {
+    const l = document.createElement('label');
+    l.innerHTML = '<input type="radio" name="wantsCode"> <span></span>';
+    l.firstChild.value = c;
+    l.lastChild.textContent = c;
+    $('#rqCode').append(l);
+  }
+  // keep what was typed if the dialog is closed by mistake
+  const DRAFT = 'mt:requestDraft';
+  const saved = store.get(DRAFT, {});
+  for (const [k, v] of Object.entries(saved)) {
+    const el = f.elements[k];
+    if (!el) continue;
+    if (el instanceof RadioNodeList) { for (const r of el) r.checked = r.value === v; } else el.value = v;
+  }
+  f.addEventListener('input', (e) => {
+    e.target.classList.remove('invalid');
+    const data = Object.fromEntries(new FormData(f));
+    delete data.consent; delete data.website;
+    store.set(DRAFT, data);
+  });
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = $('#requestError');
+    err.hidden = true;
+    const data = Object.fromEntries(new FormData(f));
+    if (data.website) return showRequestDone(formatRequest(data)); // a bot filled the hidden field
+    let clean;
+    try {
+      clean = cleanRequest(data);
+    } catch (ex) {
+      err.textContent = ex.message;
+      err.hidden = false;
+      const el = f.elements[ex.field];
+      if (el && !(el instanceof RadioNodeList)) { el.classList.add('invalid'); el.focus(); }
+      return;
+    }
+    if (!f.consent.checked) {
+      err.textContent = 'צריך לסמן הסכמה לשמירת הפרטים';
+      err.hidden = false;
+      return;
+    }
+    const last = store.get('mt:requestSentAt', 0);
+    if (Date.now() - last < 60000) {
+      err.textContent = 'הבקשה כבר נשלחה לפני רגע 🙂';
+      err.hidden = false;
+      return;
+    }
+    const btn = $('#requestSend');
+    btn.disabled = true;
+    btn.textContent = 'שולח…';
+    try {
+      await backend.submitRequest(clean);
+      const text = formatRequest(clean);
+      emailRequest(clean, text).catch(() => {}); // email is a bonus; the request is already saved
+      store.set('mt:requestSentAt', Date.now());
+      store.del(DRAFT);
+      showRequestDone(text);
+    } catch (ex) {
+      err.textContent = ex.status ? ex.message : 'אין חיבור כרגע – נסו שוב בעוד רגע';
+      err.hidden = false;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'שליחת הבקשה 💌';
+    }
+  });
+}
+function showRequestDone(text) {
+  $('#requestBody').hidden = true;
+  $('#requestFoot').hidden = true;
+  $('#requestDone').hidden = false;
+  $('#requestText').textContent = text;
+  const wa = whatsappLink(text);
+  $('#requestWa').hidden = !wa;
+  $('#requestWaHint').hidden = !wa;
+  if (wa) $('#requestWa').href = wa;
+}
+function openRequestForm() {
+  setupRequestForm();
+  $('#requestBody').hidden = false;
+  $('#requestFoot').hidden = false;
+  $('#requestDone').hidden = true;
+  $('#requestError').hidden = true;
+  $('#requestDialog').showModal();
+}
+
+// ================================================================ manager page: requests inbox
+const intlPhone = (p) => p.replace(/[^\d]/g, '').replace(/^0/, '972');
+async function loadRequests() {
+  let list = [];
+  try {
+    list = await backend.listRequests(mgr());
+  } catch (e) {
+    $('#inbox').hidden = true;
+    return;
+  }
+  $('#inbox').hidden = false;
+  const open = list.filter((r) => r.status !== 'done').length;
+  $('#inboxCount').textContent = list.length ? `(${open} חדשות מתוך ${list.length})` : '';
+  $('#inboxEmpty').hidden = list.length > 0;
+  $('#requestList').replaceChildren(...list.map(requestCard));
+}
+function requestCard(r) {
+  const card = document.createElement('article');
+  card.className = 'rq-card' + (r.status === 'done' ? ' done' : '');
+  const h = document.createElement('h3');
+  h.textContent = `${r.name} · ${r.org}`;
+  const meta = document.createElement('div');
+  meta.className = 'rq-meta';
+  meta.textContent = `${r.status === 'done' ? '✔️ טופל · ' : '🆕 חדשה · '}${new Intl.DateTimeFormat('he-IL', { dateStyle: 'medium', timeStyle: 'short' }).format(r.createdAt)}`;
+  const dl = document.createElement('dl');
+  for (const [key, label, emoji] of FIELDS) {
+    if (!r[key] || key === 'name' || key === 'org' || key === 'why') continue;
+    const dt = document.createElement('dt');
+    dt.textContent = `${emoji} ${label}`;
+    const dd = document.createElement('dd');
+    dd.textContent = r[key];
+    if (key === 'phone' || key === 'email') dd.dir = 'ltr';
+    else dd.textContent = r[key].replace(/(\d+\s*[–-]\s*\d+)/g, '\u2066$1\u2069'); // keep "31–45" in order inside Hebrew text
+    dl.append(dt, dd);
+  }
+  const why = document.createElement('div');
+  why.className = 'rq-why';
+  why.textContent = `💬 ${r.why}`;
+  const actions = document.createElement('div');
+  actions.className = 'rq-actions';
+  const link = (label, href) => {
+    const a = document.createElement('a');
+    a.className = 'btn small';
+    a.textContent = label;
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    return a;
+  };
+  const button = (label, fn, cls = '') => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn small ' + cls;
+    b.textContent = label;
+    b.addEventListener('click', fn);
+    return b;
+  };
+  const hello = `שלום ${r.name.split(' ')[0]}, כאן תמיר ממילה טובה – כח גדול! 💛 קיבלתי את הבקשה שלך ללוח עבור ${r.org}.`;
+  actions.append(
+    button('✨ יצירת לוח', () => {
+      $('#nbName').value = r.boardName || r.org;
+      $('#nbCode').value = '';
+      $('#newBoardForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      (r.wantsCode.startsWith('כן') ? $('#nbCode') : $('#nbName')).focus();
+      if (r.wantsCode.startsWith('כן')) toast('בחרו קוד כניסה ללוח (4–8 ספרות)');
+    }, 'primary'),
+    link('💬 וואטסאפ', `https://wa.me/${intlPhone(r.phone)}?text=${encodeURIComponent(hello)}`),
+    link('📞 התקשרות', `tel:${r.phone}`),
+    link('✉️ מייל', `mailto:${r.email}?subject=${encodeURIComponent('הלוח שלך – מילה טובה כח גדול!')}`),
+    button(r.status === 'done' ? '↩️ סמן כחדשה' : '✔️ טופל', async () => {
+      try { await backend.setRequestStatus(mgr(), r.id, r.status === 'done' ? 'new' : 'done'); loadRequests(); } catch (e) { toast(e.message, { error: true }); }
+    }),
+    button('🗑️', async () => {
+      if (!(await confirmBox(`למחוק את הבקשה של ${r.name}?`, 'כן, למחוק'))) return;
+      try { await backend.deleteRequest(mgr(), r.id); loadRequests(); } catch (e) { toast(e.message, { error: true }); }
+    }, 'danger'),
+  );
+  card.append(h, meta, dl, why, actions);
+  return card;
+}
+
 // ================================================================ manager page (#admin)
 // Every group gets its own manager: sign up once, then create, lock, share and delete boards.
 function askText({ title, text, value = '', placeholder = '', numeric = false, extra = '' }) {
@@ -1453,6 +1646,7 @@ async function showDash() {
   $('#mgrName').textContent = mgr().user;
   await loadBoards();
   $('#linkGoogleBtn').hidden = !backend.linkGoogle || backend.hasGoogle();
+  loadRequests();
 }
 
 async function loadBoards() {
