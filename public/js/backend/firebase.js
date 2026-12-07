@@ -379,12 +379,12 @@ export const backend = {
   }),
   updateNote: wrap(async (id, nid, payload, opts = {}) => {
     const st = await stateFor(id, opts);
-    if (st.b.locked) throw new BackendError(423, 'הלוח נעול לכתיבה כרגע 🔒');
+    if (st.b.locked && !st.owner) throw new BackendError(423, 'הלוח נעול לכתיבה כרגע 🔒');
     const ref = fb.doc(notesCol(id, st.key), nid);
     try {
       await withTimeout(fb.updateDoc(ref, { ...cleanNoteFields(payload), editedAt: fb.serverTimestamp() }));
     } catch (e) {
-      if (e?.code === 'permission-denied') throw new BackendError(403, 'רק מי שכתב/ה את הפתק יכול/ה לערוך אותו');
+      if (e?.code === 'permission-denied') throw new BackendError(403, 'רק מי שכתב/ה את הפתק או מנהל/ת הלוח יכולים לערוך אותו');
       throw e;
     }
     return pubNote(await fb.getDoc(ref));

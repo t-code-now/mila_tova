@@ -972,7 +972,8 @@ function openNote(id) {
   $('#likeBtn').classList.toggle('liked', liked);
   $('#likeBtn span').textContent = rec.data.likes || 0;
   $('#deleteBtn').hidden = !(mine().has(id) || isAdmin);
-  $('#editBtn').hidden = !mine().has(id) || !!board.locked;
+  // the author edits their own note (while the board is open); the board's manager can edit any note
+  $('#editBtn').hidden = !(isAdmin || (mine().has(id) && !board.locked));
   $('#noteDialog').showModal();
   requestAnimationFrame(() => markFit(big));
 }

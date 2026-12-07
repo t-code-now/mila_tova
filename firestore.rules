@@ -127,8 +127,10 @@ service cloud.firestore {
         allow read: if roomOk(b, k);
         // Shabbat applies to everyone, the board's manager included.
         allow create: if roomOk(b, k) && !shabbatNow() && (isOwner(b) || (signedIn() && unlocked(b) && validNewNote()));
+        // the author edits their own note; the board's manager may edit any note on the board
         allow update: if roomOk(b, k) && signedIn() && (
           (resource.data.author == request.auth.uid && unlocked(b) && validEdit())
+          || (isOwner(b) && validEdit())
           || validLike()) && !shabbatNow();
         // the author, the board's manager, or anyone tidying up notes older than 8 days
         allow delete: if signedIn() && (

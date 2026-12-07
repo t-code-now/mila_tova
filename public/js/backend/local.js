@@ -290,8 +290,10 @@ export const backend = {
     await requireAccess(b, accessCode, cred);
     const n = b.notes.find((x) => x.id === nid);
     if (!n) throw new BackendError(404, 'הפתק לא נמצא (אולי כבר נמחק)');
-    if (!authorToken || !n.author || (await sha256(authorToken)) !== n.author) throw new BackendError(403, 'רק מי שכתב/ה את הפתק יכול/ה לערוך אותו');
-    if (b.locked) throw new BackendError(423, 'הלוח נעול לכתיבה כרגע 🔒');
+    const isAuthor = !!authorToken && !!n.author && (await sha256(authorToken)) === n.author;
+    const owner = await isOwner(cred, b);
+    if (!isAuthor && !owner) throw new BackendError(403, 'רק מי שכתב/ה את הפתק או מנהל/ת הלוח יכולים לערוך אותו');
+    if (b.locked && !owner) throw new BackendError(423, 'הלוח נעול לכתיבה כרגע 🔒');
     Object.assign(n, cleanNoteFields(payload), { editedAt: Date.now() });
     save();
     emit(id, 'update', pubNote(n), { local: false });
