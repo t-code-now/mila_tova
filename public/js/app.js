@@ -248,7 +248,7 @@ function forgetBoard(id) { store.set('mt:recent', recentBoards().filter((x) => x
 
 function initHome() {
   show('home');
-  if (isWeekly('Asia/Jerusalem')) $('#howReset').textContent = 'הפתקים מופיעים מיד בכל המסכים. השבוע הלוח מתחיל מחדש ביום ראשון ☀️';
+  if (isWeekly('Asia/Jerusalem')) $('#howReset').textContent = 'הפתקים מופיעים מיד בכל המסכים. הלוח מתחיל מחדש בכל יום ראשון ☀️';
   for (const n of $$('.hero-notes span, #homeFoot, #howReset')) setRichText(n, n.textContent);
   const flash = store.get('mt:flash', '');
   if (flash) { store.del('mt:flash'); setTimeout(() => toast(flash, { error: true, ms: 7000 }), 300); }
@@ -379,10 +379,10 @@ function updateCountdown() {
   const left = h ? `${h} שע׳${m ? ` ו־${m} דק׳` : ''}` : `${m} דק׳`;
   if (isWeekly(board.tz)) {
     $('#emptyWhen').textContent = 'עוד אין כאן פתקים השבוע…';
-    $('#resetHint').textContent = 'השבוע הלוח שומר את הפתקים כל השבוע ומתחיל מחדש ביום ראשון.';
+    $('#resetHint').textContent = 'הלוח שומר את הפתקים כל השבוע ומתחיל מחדש בכל יום ראשון.';
     const days = Math.floor(mins / 1440);
     $('#resetIn').textContent = days >= 1 ? `לוח חדש ביום ראשון · עוד ${days === 1 ? 'יום' : `${days} ימים`}` : `לוח חדש ביום ראשון · עוד ${left}`;
-    $('#resetChip').title = 'השבוע הפתקים נשמרים כל השבוע, והלוח מתחיל מחדש ביום ראשון';
+    $('#resetChip').title = 'הפתקים נשמרים כל השבוע, והלוח מתחיל מחדש בכל יום ראשון';
     $('#countChip').title = 'פתקים השבוע';
   } else {
     $('#resetIn').textContent = `לוח חדש בחצות · עוד ${left}`;

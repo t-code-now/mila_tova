@@ -32,11 +32,10 @@ export function msUntilMidnight(tz) {
   const elapsed = ((+p.hour * 60 + +p.minute) * 60 + +p.second) * 1000 + now.getMilliseconds();
   return Math.max(1000, 86400000 - elapsed);
 }
-// Weekly trial: until CONFIG.weeklyResetUntil, a board keeps its notes for the whole week
-// (Sunday–Saturday) instead of one day. The week is named after its Sunday, e.g. "2026-12-06".
-export function isWeekly(tz) {
-  const until = CONFIG.weeklyResetUntil;
-  return !!until && dayKey(tz) < until;
+// With CONFIG.weeklyReset a board keeps its notes for the whole week (Sunday–Saturday)
+// instead of one day. The week is named after its Sunday, e.g. "2026-12-06".
+export function isWeekly(_tz) {
+  return !!CONFIG.weeklyReset;
 }
 function weekdayIn(tz) {
   const w = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short' }).format(new Date());
